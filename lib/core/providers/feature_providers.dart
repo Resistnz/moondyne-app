@@ -61,8 +61,16 @@ final gmailServiceProvider = Provider<GmailService?>((ref) {
   final dbAsync = ref.watch(databaseProvider);
   final aiService = ref.watch(emailDraftAiServiceProvider);
   final notifications = ref.watch(notificationServiceProvider);
+  final taskRepo = ref.watch(taskRepositoryProvider);
+  final financeRepo = ref.watch(financeRepositoryProvider);
   if (dbAsync.value == null || aiService == null) return null;
-  return GmailService(dbAsync.value!, aiService, notifications);
+  return GmailService(
+    dbAsync.value!,
+    aiService,
+    notifications,
+    taskRepo: taskRepo,
+    financeRepo: financeRepo,
+  );
 });
 
 final googleCalendarServiceProvider = Provider<GoogleCalendarService?>((ref) {

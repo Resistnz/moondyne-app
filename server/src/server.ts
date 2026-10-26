@@ -98,6 +98,38 @@ app.get('/api/health', (req: Request, res: Response) => {
   });
 });
 
+// Google Cloud Pub/Sub Webhook: Fires immediately upon incoming email to band Gmail
+app.post('/api/webhooks/gmail', (req: Request, res: Response) => {
+  try {
+    const pubsubMessage = req.body?.message;
+    let decoded = {};
+    if (pubsubMessage?.data) {
+      const raw = Buffer.from(pubsubMessage.data, 'base64').toString('utf-8');
+      decoded = JSON.parse(raw);
+    }
+
+    console.log('[Moondyne Sync Server] Incoming Gmail Pub/Sub Notification:', decoded);
+
+    // Broadcast instant sync signal to all band members' phones via WebSocket
+    const broadcastPayload = JSON.stringify({
+      event: 'INCOMING_EMAIL_SYNC',
+      data: decoded,
+      timestamp: new Date().toISOString(),
+    });
+
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(broadcastPayload);
+      }
+    }
+
+    res.status(200).send('OK');
+  } catch (err) {
+    console.error('[Moondyne Sync Server] Error processing Gmail webhook:', err);
+    res.status(200).send('OK');
+  }
+});
+
 // Push endpoint: Mobile phone sends new or updated records
 app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
   const { tasks, gigs, songs, finances } = req.body;

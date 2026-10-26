@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
 import '../../emails/presentation/email_draft_sheet.dart';
 import '../../emails/presentation/email_inbox_screen.dart';
@@ -188,6 +189,9 @@ class DashboardScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // 0. High-Priority Outstanding Email Task Banner (Top of Screen)
+              _buildTopOutstandingTaskBanner(context, ref, emailsAsync, tasksAsync),
+
               // 1. Next Upcoming Gig Stage Card
               upcomingGigsAsync.when(
                 data: (upcoming) {
@@ -337,69 +341,9 @@ class DashboardScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
 
-              // 2. Pending AI Draft Alert Banner (High Priority)
-              emailsAsync.when(
-                data: (emails) {
-                  final pendingDrafts = emails.where((e) => e.draftStatus == 'pending_review').toList();
-                  if (pendingDrafts.isEmpty) return const SizedBox.shrink();
-
-                  final firstDraft = pendingDrafts.first;
-                  return Card(
-                    color: AppColors.primary.withValues(alpha: 0.08),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: const BorderSide(color: AppColors.primary, width: 1),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.auto_awesome, color: AppColors.primary, size: 20),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'AI Email Draft Ready',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'From ${firstDraft.senderName ?? firstDraft.sender}: "${firstDraft.subject}"',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                            ),
-                            onPressed: () {
-                              showModalBottomSheet(
-                                context: context,
-                                isScrollControlled: true,
-                                builder: (_) => EmailDraftSheet(email: firstDraft),
-                              );
-                            },
-                            child: const Text('Review'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-                loading: () => const SizedBox.shrink(),
-                error: (_, _) => const SizedBox.shrink(),
-              ),
               const SizedBox(height: 12),
 
-              // 3. Quick Action Row (4 Simple, Matching Tiles)
+              // 2. Quick Action Row (4 Simple, Matching Tiles)
               Row(
                 children: [
                   Expanded(
@@ -697,6 +641,139 @@ class DashboardScreen extends ConsumerWidget {
           Text(text, style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
         ],
       ),
+    );
+  }
+
+  Widget _buildTopOutstandingTaskBanner(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<List<Email>> emailsAsync,
+    AsyncValue<List<Task>> tasksAsync,
+  ) {
+    return emailsAsync.when(
+      data: (emails) {
+        final pendingActionEmails = emails
+            .where((e) => e.draftStatus == 'pending_review' || e.draftStatus == 'needs_action')
+            .toList();
+        if (pendingActionEmails.isEmpty) return const SizedBox.shrink();
+
+        final firstEmail = pendingActionEmails.first;
+        final combined = '${firstEmail.subject}\n${firstEmail.bodyText}'.toLowerCase();
+        final isInvoice = combined.contains('invoice') || combined.contains('tax invoice') || combined.contains('remittance');
+        final isStagePlot = combined.contains('stage plot') || combined.contains('stageplot') || combined.contains('input list');
+        final isRunsheet = combined.contains('runsheet') || combined.contains('.pdf');
+
+        String actionLabel = 'Action Required';
+        Color accentColor = AppColors.primary;
+        IconData actionIcon = Icons.auto_awesome;
+
+        if (isInvoice) {
+          actionLabel = 'Tax Invoice Requested';
+          accentColor = AppColors.warning;
+          actionIcon = Icons.receipt_long;
+        } else if (isStagePlot) {
+          actionLabel = 'Stage Plot Requested';
+          accentColor = AppColors.accent;
+          actionIcon = Icons.speaker_group_outlined;
+        } else if (isRunsheet) {
+          actionLabel = 'Runsheet Received';
+          accentColor = AppColors.primary;
+          actionIcon = Icons.picture_as_pdf_outlined;
+        } else {
+          actionLabel = 'Inquiry Requires Reply';
+          accentColor = const Color(0xFFA855F7);
+          actionIcon = Icons.help_outline;
+        }
+
+        Task? matchingTask;
+        tasksAsync.whenData((tasks) {
+          matchingTask = tasks.where((t) => t.status != 'done' && (t.title.contains(firstEmail.senderName ?? '') || t.description?.contains(firstEmail.subject) == true)).firstOrNull;
+        });
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: accentColor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: accentColor.withValues(alpha: 0.4), width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: accentColor,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      'OUTSTANDING TASK (${pendingActionEmails.length})',
+                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFF0E1015), letterSpacing: 0.5),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(actionIcon, size: 14, color: accentColor),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      actionLabel,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentColor),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'From ${firstEmail.senderName ?? firstEmail.sender}: "${firstEmail.subject}"',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                isInvoice
+                    ? 'Automated Moondyne Tax Invoice generated with BSB & bank details. Tap to review & assign.'
+                    : (isStagePlot
+                        ? 'Moondyne stage plot and tech spec attached. Tap to review & assign.'
+                        : 'Tap to review auto-drafted reply, assign to yourself, or confirm sending.'),
+                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accentColor,
+                      foregroundColor: const Color(0xFF0E1015),
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    ),
+                    icon: const Icon(Icons.touch_app, size: 14),
+                    label: const Text('Review & Assign', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    onPressed: () {
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => EmailDraftSheet(
+                          email: firstEmail,
+                          linkedTask: matchingTask,
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
     );
   }
 }

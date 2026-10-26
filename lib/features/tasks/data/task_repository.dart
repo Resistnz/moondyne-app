@@ -78,6 +78,16 @@ class TaskRepository {
     );
   }
 
+  Future<void> assignTask(String id, String memberName) async {
+    await (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
+      TasksCompanion(
+        assignedTo: Value(memberName),
+        updatedAt: Value(DateTime.now()),
+        syncStatus: const Value('pending'),
+      ),
+    );
+  }
+
   Future<void> updateTask(TasksCompanion task) async {
     await (_db.update(_db.tasks)..where((t) => t.id.equals(task.id.value))).write(
       task.copyWith(

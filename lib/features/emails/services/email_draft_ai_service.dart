@@ -3,6 +3,36 @@ import 'package:google_generative_ai/google_generative_ai.dart';
 import '../../../core/security/secure_storage_service.dart';
 import '../../gigs/data/gig_repository.dart';
 
+enum EmailActionType {
+  invoiceRequest,
+  stagePlotRequest,
+  runsheetDetected,
+  inquiryReplyNeeded,
+  none,
+}
+
+class EmailAnalysisResult {
+  final EmailActionType actionType;
+  final String actionTitle;
+  final String actionDescription;
+  final String? autoDraftReply;
+  final RunsheetData? runsheetData;
+  final double? invoiceAmount;
+  final String? invoiceVenue;
+  final bool requiresTask;
+
+  EmailAnalysisResult({
+    required this.actionType,
+    required this.actionTitle,
+    required this.actionDescription,
+    this.autoDraftReply,
+    this.runsheetData,
+    this.invoiceAmount,
+    this.invoiceVenue,
+    this.requiresTask = false,
+  });
+}
+
 class RunsheetData {
   final String title;
   final String venueName;
@@ -41,75 +71,241 @@ class EmailDraftAiService {
 
   EmailDraftAiService(this._secureStorage, this._gigRepository);
 
-  /// Generates a polite, context-aware reply to an incoming band email using Gemini Flash
+  GigRepository get gigRepository => _gigRepository;
+
+  // Moondyne Official Payment Details
+  static const String bankName = 'Commonwealth Bank of Australia';
+  static const String accountName = 'Moondyne Band';
+  static const String bsbNumber = '066-123';
+  static const String accountNumber = '1289 4567';
+  static const String bandAbn = '54 812 940 312';
+  static const String stagePlotPdfUrl = 'https://moondyne.band/docs/moondyne_stage_plot_2026.pdf';
+
+  /// Intelligent multi-intent classifier and automated action generator.
+  /// Specifically responds to:
+  /// 1. Request for a stage plot (Moondyne standard stage plot & input list)
+  /// 2. Request for an invoice (generates Moondyne tax invoice template with bank details)
+  /// 3. Runsheet sent (extracts schedule details to populate gig)
+  /// 4. Inquiries demanding a reply (creates urgent outstanding task without canned generic answers)
+  Future<EmailAnalysisResult> analyzeEmailAndGenerateAction({
+    required String senderName,
+    required String senderEmail,
+    required String subject,
+    required String bodyText,
+  }) async {
+    final combined = '$subject\n$bodyText'.toLowerCase();
+
+    // 1. Check for Stage Plot Request
+    final isStagePlot = combined.contains('stage plot') ||
+        combined.contains('stageplot') ||
+        combined.contains('input list') ||
+        combined.contains('tech spec') ||
+        combined.contains('channel list');
+
+    if (isStagePlot) {
+      final draft = _generateStagePlotDraftReply(senderName: senderName, subject: subject);
+      return EmailAnalysisResult(
+        actionType: EmailActionType.stagePlotRequest,
+        actionTitle: 'Send Stage Plot: ${senderName.split('|')[0].trim()}',
+        actionDescription: 'Venue/tech requested Moondyne stage plot and input list.',
+        autoDraftReply: draft,
+        requiresTask: true,
+      );
+    }
+
+    // 2. Check for Invoice Request
+    final isInvoice = combined.contains('invoice') ||
+        combined.contains('tax invoice') ||
+        combined.contains('remittance') ||
+        (combined.contains('bank details') && combined.contains('pay'));
+
+    if (isInvoice) {
+      final amount = _extractAmount(combined) ?? 600.0;
+      final venue = _extractVenueName(combined) ?? senderName.split('|')[0].trim();
+      final draft = _generateInvoiceDraftReply(
+        senderName: senderName,
+        subject: subject,
+        amount: amount,
+        venueName: venue,
+      );
+      return EmailAnalysisResult(
+        actionType: EmailActionType.invoiceRequest,
+        actionTitle: 'Send Tax Invoice: $venue (\$${amount.toStringAsFixed(0)})',
+        actionDescription: 'Venue requested tax invoice for recent performance.',
+        autoDraftReply: draft,
+        invoiceAmount: amount,
+        invoiceVenue: venue,
+        requiresTask: true,
+      );
+    }
+
+    // 3. Check for Runsheet / Schedule
+    final isRunsheet = combined.contains('runsheet') ||
+        (combined.contains('set times') && combined.contains('load in')) ||
+        (combined.contains('set times') && combined.contains('lineup')) ||
+        combined.contains('.pdf');
+
+    if (isRunsheet) {
+      final runsheet = await parseRunsheetFromEmailOrPdf(bodyText);
+      return EmailAnalysisResult(
+        actionType: EmailActionType.runsheetDetected,
+        actionTitle: 'Review Runsheet: ${runsheet.venueName}',
+        actionDescription: 'Venue schedule & backline details detected. 1-tap import to gig calendar.',
+        runsheetData: runsheet,
+        requiresTask: true,
+      );
+    }
+
+    // 4. Check for Inquiry demanding reply (has questions, dates, availability check)
+    final isInquiry = combined.contains('available') ||
+        combined.contains('availabilities') ||
+        combined.contains('interested') ||
+        combined.contains('budget') ||
+        combined.contains('holding') ||
+        combined.contains('confirm') ||
+        combined.contains('?');
+
+    if (isInquiry) {
+      return EmailAnalysisResult(
+        actionType: EmailActionType.inquiryReplyNeeded,
+        actionTitle: 'Reply Required: $subject',
+        actionDescription: 'Booking inquiry from $senderName requires band review and decision.',
+        autoDraftReply: null, // User requested no generic canned responses for inquiries
+        requiresTask: true,
+      );
+    }
+
+    // Otherwise, generic/notification email requiring no urgent band task
+    return EmailAnalysisResult(
+      actionType: EmailActionType.none,
+      actionTitle: subject,
+      actionDescription: 'No immediate action required.',
+      requiresTask: false,
+    );
+  }
+
+  /// Backward-compatible single draft generator
   Future<String> generateDraftReply({
     required String senderName,
     required String subject,
     required String incomingBody,
   }) async {
-    final apiKey = await _secureStorage.getGeminiApiKey();
+    final analysis = await analyzeEmailAndGenerateAction(
+      senderName: senderName,
+      senderEmail: '',
+      subject: subject,
+      bodyText: incomingBody,
+    );
 
-    if (apiKey == null || apiKey.trim().isEmpty) {
-      return _generateSmartFallbackDraft(senderName: senderName, subject: subject, incomingBody: incomingBody);
+    if (analysis.autoDraftReply != null) {
+      return analysis.autoDraftReply!;
     }
 
-    try {
-      final model = GenerativeModel(
-        model: 'gemini-1.5-flash',
-        apiKey: apiKey,
-        generationConfig: GenerationConfig(
-          temperature: 0.3,
-        ),
-      );
+    return _generateInquiryBriefingReply(senderName: senderName, subject: subject, incomingBody: incomingBody);
+  }
 
-      // Fetch upcoming gigs to check for date conflicts
-      final upcomingGigs = await _gigRepository.getAllGigs();
-      final scheduleContext = upcomingGigs.take(5).map((g) {
-        return '- ${g.title} at ${g.venueName} on ${g.gigDate.toLocal().toString().split(' ')[0]}';
-      }).join('\n');
+  /// Template 1: Moondyne Official Stage Plot & Tech Spec
+  String _generateStagePlotDraftReply({
+    required String senderName,
+    required String subject,
+  }) {
+    final name = senderName.isNotEmpty ? senderName.split(' ')[0] : 'there';
+    return '''Hi $name,
 
-      final prompt = '''
-You are the professional band manager assistant for "Moondyne", an energetic original & cover rock band based in Western Australia.
-You are drafting a friendly, professional reply to an inquiry email received by the band.
+Thanks for reaching out! Here is Moondyne's standard 4-piece rock stage plot and technical specifications:
 
-Band context:
-- Name: Moondyne
-- Key Contact: Toby & the band
-- General booking rates: \$500 - \$1,200 depending on set count, venue equipment, and travel.
-- Band schedule / upcoming commitments:
-$scheduleContext
+MOONDYNE 4-PIECE BAND SETUP:
+1. Stage Left: Rhythm Guitar & Backing Vocals (Combo amp miked, 1x vocal mic)
+2. Center Stage: Toby - Lead Vocals & Guitar (Lead vocal mic Shure Beta 58A, 1x guitar combo miked SM57)
+3. Stage Right: Bass Guitar & Backing Vocals (Bass head with XLR DI out to FOH, 1x vocal mic)
+4. Upstage Center: Drum Kit (4-piece kit: Kick, Snare, Rack Tom, Floor Tom, Hi-hat, 2 Crashes, Ride. Standard mic package)
 
-Incoming Email Details:
-From: $senderName
-Subject: $subject
-Message:
-"""
-$incomingBody
-"""
+MONITOR MIXES:
+- Mix 1 (Center): Toby Vox (loud), Lead Guitar, Kick
+- Mix 2 (Stage Left): Rhythm Guitar, Backing Vox, Lead Vox
+- Mix 3 (Stage Right): Bass, Backing Vox, Kick/Snare
 
-Instructions:
-1. Write a warm, polite and clear response on behalf of Moondyne.
-2. If they are asking for availability on a date, confirm interest and check if the date is free or suggest alternative slots.
-3. Mention key details needed if not already provided (venue location, expected set times, backline/PA situation).
-4. Keep it concise, friendly, rock-band professional.
-5. Sign off with:
-"Best regards,
+OFFICIAL STAGE PLOT & INPUT LIST PDF:
+You can download our high-resolution stage plot diagram and channel patch sheet here:
+$stagePlotPdfUrl
+
+Please let us know if your production team needs anything else ahead of load-in.
+
+Best regards,
 Toby & Moondyne
-moondyne.band"
+moondyne.band''';
+  }
 
-Output ONLY the body of the email draft without markdown meta tags.
-''';
+  /// Template 2: Moondyne Tax Invoice with Banking Details
+  String _generateInvoiceDraftReply({
+    required String senderName,
+    required String subject,
+    required double amount,
+    required String venueName,
+  }) {
+    final name = senderName.isNotEmpty ? senderName.split(' ')[0] : 'there';
+    final invoiceNum = 'MD-${DateTime.now().year}${DateTime.now().month.toString().padLeft(2, '0')}-${(amount.toInt())}';
 
-      final response = await model.generateContent([Content.text(prompt)]);
-      final text = response.text?.trim();
+    return '''Hi $name,
 
-      if (text != null && text.isNotEmpty) {
-        return text;
-      }
-      return _generateSmartFallbackDraft(senderName: senderName, subject: subject, incomingBody: incomingBody);
-    } catch (_) {
-      return _generateSmartFallbackDraft(senderName: senderName, subject: subject, incomingBody: incomingBody);
+Thanks for having Moondyne! Please find our tax invoice details below for our live performance:
+
+========================================
+TAX INVOICE #$invoiceNum
+Band: Moondyne
+ABN: $bandAbn
+Venue: $venueName
+Service: 1x Headline Performance
+Total Amount Due: \$${amount.toStringAsFixed(2)} AUD
+Terms: Net 7 Days
+========================================
+
+EFT PAYMENT DETAILS:
+- Account Name: $accountName
+- BSB: $bsbNumber
+- Account Number: $accountNumber
+- Bank: $bankName
+- Reference: $invoiceNum ($venueName)
+
+Please feel free to email remittance advice once processed. Looking forward to rocking with you again soon!
+
+Best regards,
+Toby & Moondyne
+moondyne.band''';
+  }
+
+  /// Template 3: Focused inquiry review template (without generic canned agreements)
+  String _generateInquiryBriefingReply({
+    required String senderName,
+    required String subject,
+    required String incomingBody,
+  }) {
+    final name = senderName.isNotEmpty ? senderName.split(' ')[0] : 'there';
+    return '''Hi $name,
+
+Thanks for reaching out to Moondyne! We've received your inquiry regarding "$subject".
+
+We are currently checking the band schedule and availability for this date and will confirm back with you shortly.
+
+Best regards,
+Toby & Moondyne
+moondyne.band''';
+  }
+
+  double? _extractAmount(String text) {
+    final match = RegExp(r'\$(\d{2,4})').firstMatch(text);
+    if (match != null) {
+      return double.tryParse(match.group(1) ?? '');
     }
+    return null;
+  }
+
+  String? _extractVenueName(String text) {
+    if (text.contains('indi bar') || text.contains('indian ocean hotel')) return 'Indian Ocean Hotel (Indi Bar)';
+    if (text.contains('mojo')) return 'Mojo\'s Bar';
+    if (text.contains('rosemount')) return 'Rosemount Hotel';
+    if (text.contains('badlands')) return 'Badlands Bar';
+    return null;
   }
 
   /// Parses a venue runsheet document (email text or attached PDF text) into structured gig fields
@@ -232,7 +428,6 @@ $rawText
     }
 
     // Times detection
-    // Load in: e.g. "load in: 6:00pm" or "load-in 18:00"
     final loadInMatch = RegExp(r'load[\s-]?in(?:\s*(?:time)?)?[:\s]+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)', caseSensitive: false).firstMatch(text);
     if (loadInMatch != null) {
       loadIn = _parseTimeOnDate(baseDate, loadInMatch.group(1));
@@ -240,7 +435,6 @@ $rawText
       loadIn = DateTime(baseDate.year, baseDate.month, baseDate.day, 18, 0);
     }
 
-    // Call time
     final callMatch = RegExp(r'call(?:\s*time)?[:\s]+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)', caseSensitive: false).firstMatch(text);
     if (callMatch != null) {
       call = _parseTimeOnDate(baseDate, callMatch.group(1));
@@ -248,7 +442,6 @@ $rawText
       call = DateTime(baseDate.year, baseDate.month, baseDate.day, 18, 30);
     }
 
-    // Moondyne set time
     final moondyneSetMatch = RegExp(r'(?:moondyne|headline)[^\n\r]*?(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s*(?:-|to)\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)', caseSensitive: false).firstMatch(text);
     if (moondyneSetMatch != null) {
       setStart = _parseTimeOnDate(baseDate, moondyneSetMatch.group(1));
@@ -283,7 +476,7 @@ $rawText
     }
 
     // What to bring
-    String whatToBring = 'Bands bring: Drum breakables (snare, cymbals, kick pedal), guitar amps & pedalboards, bass head. House provides: Full PA, drum shells (kick/toms/stands), Ampeg 8x10 bass cab.';
+    String whatToBring = 'Bands bring: Drum breakables (snare, cymbals, kick pedal), guitar combos & pedalboards, bass head. House provides: Full PA, drum shells (kick/toms/stands), Ampeg 8x10 bass cab.';
     final gearMatch = RegExp(r'(?:what to bring|gear|backline)[^\n\r]*?:?\s*([^\n\r]+(?:\n[^\n\r]+){1,3})', caseSensitive: false).firstMatch(text);
     if (gearMatch != null) {
       whatToBring = gearMatch.group(1)!.trim();
@@ -348,27 +541,5 @@ $rawText
     } catch (_) {
       return null;
     }
-  }
-
-  String _generateSmartFallbackDraft({
-    required String senderName,
-    required String subject,
-    required String incomingBody,
-  }) {
-    final name = senderName.isNotEmpty ? senderName.split(' ')[0] : 'there';
-    return '''Hi $name,
-
-Thanks for reaching out to Moondyne! We appreciate you thinking of us.
-
-We'd love to chat about playing this show. Could you please confirm a few more details:
-- Proposed date & performance set times
-- Venue address & stage/PA backline setup
-- Agreed performance fee / budget
-
-Looking forward to hearing back and hopefully rocking out with you!
-
-Best regards,
-Toby & Moondyne
-moondyne.band''';
   }
 }

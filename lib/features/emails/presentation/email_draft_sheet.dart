@@ -7,8 +7,13 @@ import '../../gigs/presentation/gig_edit_dialog.dart';
 
 class EmailDraftSheet extends ConsumerStatefulWidget {
   final Email email;
+  final Task? linkedTask;
 
-  const EmailDraftSheet({super.key, required this.email});
+  const EmailDraftSheet({
+    super.key,
+    required this.email,
+    this.linkedTask,
+  });
 
   @override
   ConsumerState<EmailDraftSheet> createState() => _EmailDraftSheetState();
@@ -19,6 +24,17 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
   bool _isSending = false;
   bool _isRegenerating = false;
   bool _isExtractingRunsheet = false;
+  String? _assignedMember;
+
+  bool get _isInvoiceRequest {
+    final text = '${widget.email.subject} ${widget.email.bodyText}'.toLowerCase();
+    return text.contains('invoice') || text.contains('tax invoice') || text.contains('remittance');
+  }
+
+  bool get _isStagePlotRequest {
+    final text = '${widget.email.subject} ${widget.email.bodyText}'.toLowerCase();
+    return text.contains('stage plot') || text.contains('stageplot') || text.contains('input list') || text.contains('tech spec');
+  }
 
   bool get _isRunsheetEmail {
     final text = '${widget.email.subject} ${widget.email.bodyText}'.toLowerCase();
@@ -31,6 +47,7 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
   void initState() {
     super.initState();
     _draftController = TextEditingController(text: widget.email.autoDraftReply ?? '');
+    _assignedMember = widget.linkedTask?.assignedTo;
   }
 
   @override
@@ -43,11 +60,13 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
     setState(() => _isRegenerating = true);
     final aiService = ref.read(emailDraftAiServiceProvider);
     if (aiService != null) {
-      final newDraft = await aiService.generateDraftReply(
+      final analysis = await aiService.analyzeEmailAndGenerateAction(
         senderName: widget.email.senderName ?? widget.email.sender,
+        senderEmail: widget.email.sender,
         subject: widget.email.subject,
-        incomingBody: widget.email.bodyText,
+        bodyText: widget.email.bodyText,
       );
+      final newDraft = analysis.autoDraftReply ?? widget.email.autoDraftReply ?? '';
       setState(() {
         _draftController.text = newDraft;
         _isRegenerating = false;
@@ -73,11 +92,17 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
         threadId: widget.email.threadId,
       );
 
+      // If there was a linked task, mark it as completed
+      if (widget.linkedTask != null) {
+        final taskRepo = ref.read(taskRepositoryProvider);
+        await taskRepo?.updateTaskStatus(widget.linkedTask!.id, 'done');
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             backgroundColor: AppColors.success,
-            content: Text('Email reply sent successfully via Gmail!'),
+            content: Text('Email reply sent successfully & task completed!'),
           ),
         );
         Navigator.pop(context);
@@ -90,6 +115,7 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
   @override
   Widget build(BuildContext context) {
     final e = widget.email;
+    final activeMember = ref.watch(activeMemberProvider);
 
     return Container(
       padding: EdgeInsets.only(
@@ -132,41 +158,98 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Scrollable Body: Original Email + AI Draft Editor
+          // Scrollable Body: Action Callout + Original Message + Draft Editor
           Expanded(
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Runsheet Document Detected Banner
-                  if (_isRunsheetEmail) ...[
+                  // 1. Specific Intent Notification Cards
+                  if (_isInvoiceRequest) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.warning.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.receipt_long, color: AppColors.warning, size: 24),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Tax Invoice Request Detected',
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.warning),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Moondyne Tax Invoice generated with Commonwealth Bank BSB 066-123 & Net 7 terms.',
+                                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ] else if (_isStagePlotRequest) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: AppColors.accent.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
+                        border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: AppColors.accent.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(Icons.picture_as_pdf_outlined, color: AppColors.accent, size: 22),
-                          ),
+                          const Icon(Icons.speaker_group_outlined, color: AppColors.accent, size: 24),
                           const SizedBox(width: 12),
-                          Expanded(
+                          const Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: const [
+                              children: [
+                                Text(
+                                  'Stage Plot & Tech Spec Requested',
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.accent),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Moondyne 4-piece input list, mic requirements & high-res PDF diagram attached.',
+                                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ] else if (_isRunsheetEmail) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.picture_as_pdf_outlined, color: AppColors.primary, size: 24),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(
                                   'Runsheet Document Detected',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.accent),
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
                                 ),
                                 SizedBox(height: 2),
                                 Text(
@@ -176,10 +259,9 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                               ],
                             ),
                           ),
-                          const SizedBox(width: 8),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.accent,
+                              backgroundColor: AppColors.primary,
                               foregroundColor: const Color(0xFF0E1015),
                               visualDensity: VisualDensity.compact,
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -208,10 +290,10 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                   ],
 
-                  // Original Incoming Email Preview
+                  // 2. Original Incoming Message Card
                   Card(
                     color: AppColors.surfaceLight,
                     child: Padding(
@@ -237,7 +319,7 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                   ),
                   const SizedBox(height: 16),
 
-                  // AI Draft Section Header
+                  // 3. Draft Editor Header
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -248,12 +330,17 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.auto_awesome, size: 13, color: AppColors.primary),
-                            SizedBox(width: 5),
-                            Text('Gemini AI Draft', style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.bold)),
+                            const Icon(Icons.auto_awesome, size: 13, color: AppColors.primary),
+                            const SizedBox(width: 5),
+                            Text(
+                              _isInvoiceRequest
+                                  ? 'Moondyne Tax Invoice'
+                                  : (_isStagePlotRequest ? 'Moondyne Stage Plot' : 'Reply Draft'),
+                              style: const TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.bold),
+                            ),
                           ],
                         ),
                       ),
@@ -271,9 +358,9 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                   // Draft Editor
                   TextField(
                     controller: _draftController,
-                    maxLines: 10,
+                    maxLines: 12,
                     decoration: const InputDecoration(
-                      labelText: 'Review & Edit Reply Before Sending',
+                      labelText: 'Review & Edit Response Before Sending',
                       alignLabelWithHint: true,
                     ),
                   ),
@@ -281,7 +368,59 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+
+          // Task Assignment Bar (1-Tap "Assign to Me")
+          if (widget.linkedTask != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceLight,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.assignment_ind_outlined, size: 16, color: AppColors.textMuted),
+                  const SizedBox(width: 8),
+                  Text(
+                    _assignedMember != null ? 'Assigned: $_assignedMember' : 'Currently Unassigned',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _assignedMember != null ? AppColors.primary : AppColors.textMuted,
+                    ),
+                  ),
+                  const Spacer(),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    ),
+                    icon: const Icon(Icons.touch_app, size: 13, color: AppColors.primary),
+                    label: Text(
+                      _assignedMember == activeMember ? 'Assigned to You' : 'Assign to Me ($activeMember)',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    onPressed: () async {
+                      final repo = ref.read(taskRepositoryProvider);
+                      await repo?.assignTask(widget.linkedTask!.id, activeMember);
+                      setState(() => _assignedMember = activeMember);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Task assigned to $activeMember'),
+                            backgroundColor: AppColors.success,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
 
           // Footer Action Buttons
           Row(
