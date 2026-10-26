@@ -1,0 +1,63 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn/
+migrate_working_dir/
+
+# IntelliJ / Android Studio
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Visual Studio Code
+.vscode/
+
+# Flutter / Dart / Pub
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+
+# Node / Server
+server/node_modules/
+server/dist/
+
+# FVM
+.fvm/
+
+# Sensitive files & Private keys
+priv.key
+*.key
+*.pem
+*.keystore
+*.jks
+key.properties
+.env
+.env.*
+
+# Local databases & caches
+*.db
+*.db-shm
+*.db-wal
+
+# Android local
+android/local.properties
+android/.gradle/
+android/.kotlin/
+android/app/build/
+.cxx/
+
+# iOS local
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Pods/

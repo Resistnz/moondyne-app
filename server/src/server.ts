@@ -1,0 +1,206 @@
+import express, { Request, Response, NextFunction } from 'express';
+import http from 'http';
+import { WebSocketServer, WebSocket } from 'ws';
+import cors from 'cors';
+import fs from 'fs';
+import path from 'path';
+
+const app = express();
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: '/ws' });
+
+const PORT = process.env.PORT || 3001;
+const BAND_AUTH_TOKEN = process.env.BAND_AUTH_TOKEN || 'moondyne2026';
+const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_FILE = path.join(DATA_DIR, 'sync_store.json');
+
+app.use(cors());
+app.use(express.json({ limit: '10mb' }));
+
+// In-memory delta sync store with disk persistence
+interface SyncStore {
+  tasks: Map<string, any>;
+  gigs: Map<string, any>;
+  songs: Map<string, any>;
+  finances: Map<string, any>;
+}
+
+const store: SyncStore = {
+  tasks: new Map(),
+  gigs: new Map(),
+  songs: new Map(),
+  finances: new Map(),
+};
+
+function saveStore() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const payload = {
+      tasks: Array.from(store.tasks.entries()),
+      gigs: Array.from(store.gigs.entries()),
+      songs: Array.from(store.songs.entries()),
+      finances: Array.from(store.finances.entries()),
+    };
+    fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('[Moondyne Sync Server] Error saving store:', err);
+  }
+}
+
+function loadStore() {
+  try {
+    if (fs.existsSync(DATA_FILE)) {
+      const raw = fs.readFileSync(DATA_FILE, 'utf-8');
+      const parsed = JSON.parse(raw);
+      if (parsed.tasks) store.tasks = new Map(parsed.tasks);
+      if (parsed.gigs) store.gigs = new Map(parsed.gigs);
+      if (parsed.songs) store.songs = new Map(parsed.songs);
+      if (parsed.finances) store.finances = new Map(parsed.finances);
+      console.log(`[Moondyne Sync Server] Loaded persisted data: ${store.songs.size} songs, ${store.gigs.size} gigs, ${store.finances.size} finances, ${store.tasks.size} tasks`);
+    }
+  } catch (err) {
+    console.error('[Moondyne Sync Server] Error loading store:', err);
+  }
+}
+
+loadStore();
+
+// Simple Bearer / Token Authentication Middleware
+function authMiddleware(req: Request, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader) {
+    return res.status(401).json({ error: 'Missing Authorization header' });
+  }
+
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (token !== BAND_AUTH_TOKEN) {
+    return res.status(403).json({ error: 'Invalid Band Token' });
+  }
+
+  next();
+}
+
+// Health Check
+app.get('/api/health', (req: Request, res: Response) => {
+  res.json({
+    status: 'online',
+    band: 'Moondyne',
+    connectedClients: wss.clients.size,
+    storedRecords: {
+      tasks: store.tasks.size,
+      gigs: store.gigs.size,
+      songs: store.songs.size,
+      finances: store.finances.size,
+    },
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Push endpoint: Mobile phone sends new or updated records
+app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
+  const { tasks, gigs, songs, finances } = req.body;
+  let updatedCount = 0;
+
+  if (Array.isArray(tasks)) {
+    for (const t of tasks) {
+      if (t.id) {
+        store.tasks.set(t.id, { ...t, serverUpdatedAt: new Date().toISOString() });
+        updatedCount++;
+      }
+    }
+  }
+
+  if (Array.isArray(gigs)) {
+    for (const g of gigs) {
+      if (g.id) {
+        store.gigs.set(g.id, { ...g, serverUpdatedAt: new Date().toISOString() });
+        updatedCount++;
+      }
+    }
+  }
+
+  if (Array.isArray(songs)) {
+    for (const s of songs) {
+      if (s.id) {
+        store.songs.set(s.id, { ...s, serverUpdatedAt: new Date().toISOString() });
+        updatedCount++;
+      }
+    }
+  }
+
+  if (Array.isArray(finances)) {
+    for (const f of finances) {
+      if (f.id) {
+        store.finances.set(f.id, { ...f, serverUpdatedAt: new Date().toISOString() });
+        updatedCount++;
+      }
+    }
+  }
+
+  // Broadcast delta alert to all connected band members' phones via WebSocket
+  const broadcastPayload = JSON.stringify({
+    event: 'DELTA_UPDATE',
+    updatedCount,
+    timestamp: new Date().toISOString(),
+  });
+
+  for (const client of wss.clients) {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(broadcastPayload);
+    }
+  }
+
+  saveStore();
+
+  res.json({ success: true, recordsProcessed: updatedCount });
+});
+
+// Pull endpoint: Mobile phone requests records changed since a timestamp
+app.get('/api/sync/pull', authMiddleware, (req: Request, res: Response) => {
+  const sinceStr = req.query.since as string;
+  const sinceDate = sinceStr ? new Date(sinceStr).getTime() : 0;
+
+  function filterRecent(map: Map<string, any>) {
+    return Array.from(map.values()).filter((item) => {
+      const itemTime = new Date(item.serverUpdatedAt || item.updatedAt || 0).getTime();
+      return itemTime > sinceDate;
+    });
+  }
+
+  res.json({
+    tasks: filterRecent(store.tasks),
+    gigs: filterRecent(store.gigs),
+    songs: filterRecent(store.songs),
+    finances: filterRecent(store.finances),
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// WebSocket Connection handling
+wss.on('connection', (ws: WebSocket, req) => {
+  const url = new URL(req.url || '', `http://${req.headers.host}`);
+  const token = url.searchParams.get('token');
+
+  if (token !== BAND_AUTH_TOKEN) {
+    ws.close(4003, 'Unauthorized Band Token');
+    return;
+  }
+
+  ws.send(JSON.stringify({ event: 'CONNECTED', message: 'Welcome to Moondyne Sync Hub' }));
+
+  ws.on('message', (message: string) => {
+    try {
+      const data = JSON.parse(message.toString());
+      if (data.event === 'PING') {
+        ws.send(JSON.stringify({ event: 'PONG', timestamp: new Date().toISOString() }));
+      }
+    } catch (_) {}
+  });
+});
+
+server.listen(PORT, () => {
+  console.log(`[Moondyne Sync Server] Running on http://0.0.0.0:${PORT}`);
+  console.log(`[Moondyne Sync Server] WebSocket available at ws://0.0.0.0:${PORT}/ws`);
+});

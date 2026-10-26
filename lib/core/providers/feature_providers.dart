@@ -1,0 +1,171 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import '../../features/auth_members/data/member_repository.dart';
+import '../../features/calendar/services/google_calendar_service.dart';
+import '../../features/emails/services/email_draft_ai_service.dart';
+import '../../features/emails/services/gmail_service.dart';
+import '../../features/finances/data/finance_repository.dart';
+import '../../features/gigs/data/gig_repository.dart';
+import '../../features/setlist_ocr/services/setlist_ocr_service.dart';
+import '../../features/songs/data/song_repository.dart';
+import '../../features/sync/services/sync_service.dart';
+import '../../features/tasks/data/task_repository.dart';
+import '../database/app_database.dart';
+import 'core_providers.dart';
+
+export 'core_providers.dart';
+export 'package:drift/drift.dart' show Value;
+
+// --- Repositories & Services ---
+
+final memberRepositoryProvider = Provider<MemberRepository?>((ref) {
+  final dbAsync = ref.watch(databaseProvider);
+  return dbAsync.whenOrNull(data: (db) => MemberRepository(db));
+});
+
+final songRepositoryProvider = Provider<SongRepository?>((ref) {
+  final dbAsync = ref.watch(databaseProvider);
+  return dbAsync.whenOrNull(data: (db) => SongRepository(db));
+});
+
+final gigRepositoryProvider = Provider<GigRepository?>((ref) {
+  final dbAsync = ref.watch(databaseProvider);
+  return dbAsync.whenOrNull(data: (db) => GigRepository(db));
+});
+
+final financeRepositoryProvider = Provider<FinanceRepository?>((ref) {
+  final dbAsync = ref.watch(databaseProvider);
+  return dbAsync.whenOrNull(data: (db) => FinanceRepository(db));
+});
+
+final taskRepositoryProvider = Provider<TaskRepository?>((ref) {
+  final dbAsync = ref.watch(databaseProvider);
+  return dbAsync.whenOrNull(data: (db) => TaskRepository(db));
+});
+
+final setlistOcrServiceProvider = Provider<SetlistOcrService?>((ref) {
+  final storage = ref.watch(secureStorageProvider);
+  final songsRepo = ref.watch(songRepositoryProvider);
+  if (songsRepo == null) return null;
+  return SetlistOcrService(storage, songsRepo);
+});
+
+final emailDraftAiServiceProvider = Provider<EmailDraftAiService?>((ref) {
+  final storage = ref.watch(secureStorageProvider);
+  final gigsRepo = ref.watch(gigRepositoryProvider);
+  if (gigsRepo == null) return null;
+  return EmailDraftAiService(storage, gigsRepo);
+});
+
+final gmailServiceProvider = Provider<GmailService?>((ref) {
+  final dbAsync = ref.watch(databaseProvider);
+  final aiService = ref.watch(emailDraftAiServiceProvider);
+  final notifications = ref.watch(notificationServiceProvider);
+  if (dbAsync.value == null || aiService == null) return null;
+  return GmailService(dbAsync.value!, aiService, notifications);
+});
+
+final googleCalendarServiceProvider = Provider<GoogleCalendarService?>((ref) {
+  final gigsRepo = ref.watch(gigRepositoryProvider);
+  if (gigsRepo == null) return null;
+  return GoogleCalendarService(
+    gigsRepo,
+    GoogleSignIn(scopes: ['https://www.googleapis.com/auth/calendar']),
+  );
+});
+
+final syncServiceProvider = Provider<SyncService?>((ref) {
+  final dbAsync = ref.watch(databaseProvider);
+  final storage = ref.watch(secureStorageProvider);
+  if (dbAsync.value == null) return null;
+  return SyncService(dbAsync.value!, storage);
+});
+
+// --- Stream Providers for UI ---
+
+final allSongsStreamProvider = StreamProvider<List<Song>>((ref) {
+  final repo = ref.watch(songRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchAllSongs();
+});
+
+final allGigsStreamProvider = StreamProvider<List<Gig>>((ref) {
+  final repo = ref.watch(gigRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchAllGigs();
+});
+
+final upcomingGigsStreamProvider = StreamProvider<List<Gig>>((ref) {
+  final repo = ref.watch(gigRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchAllGigs(upcomingOnly: true);
+});
+
+final setlistForGigStreamProvider = StreamProvider.family<List<GigSetlist>, String>((ref, gigId) {
+  final repo = ref.watch(gigRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchSetlistForGig(gigId);
+});
+
+final financeRecordsStreamProvider = StreamProvider<List<Finance>>((ref) {
+  final repo = ref.watch(financeRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchAllFinances();
+});
+
+final financeSummaryStreamProvider = StreamProvider<FinanceSummary>((ref) {
+  final repo = ref.watch(financeRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchFinanceSummary();
+});
+
+final tasksStreamProvider = StreamProvider<List<Task>>((ref) {
+  final repo = ref.watch(taskRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchAllTasks();
+});
+
+final emailsStreamProvider = StreamProvider<List<Email>>((ref) {
+  final gmail = ref.watch(gmailServiceProvider);
+  if (gmail == null) return const Stream.empty();
+  return gmail.watchInbox();
+});
+
+final bandMembersStreamProvider = StreamProvider<List<BandMember>>((ref) {
+  final repo = ref.watch(memberRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchAllMembers();
+});
+
+final syncStatusStreamProvider = StreamProvider<SyncStatusState>((ref) {
+  final syncService = ref.watch(syncServiceProvider);
+  if (syncService == null) return Stream.value(const SyncStatusState());
+  return syncService.statusStream;
+});
+
+// Active Band Member Selection Notifier
+class ActiveMemberNotifier extends Notifier<String> {
+  @override
+  String build() {
+    _load();
+    return 'Toby';
+  }
+
+  Future<void> _load() async {
+    final storage = ref.read(secureStorageProvider);
+    final saved = await storage.getActiveMemberId();
+    if (saved != null && saved.isNotEmpty) {
+      state = saved;
+    }
+  }
+
+  Future<void> selectMember(String name) async {
+    state = name;
+    final storage = ref.read(secureStorageProvider);
+    await storage.setActiveMemberId(name);
+  }
+}
+
+final activeMemberProvider = NotifierProvider<ActiveMemberNotifier, String>(() {
+  return ActiveMemberNotifier();
+});

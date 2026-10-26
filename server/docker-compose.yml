@@ -1,0 +1,12 @@
+services:
+  moondyne-sync:
+    build: .
+    container_name: moondyne-sync-server
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - BAND_AUTH_TOKEN=moondyne2026
+    volumes:
+      - ./data:/app/data

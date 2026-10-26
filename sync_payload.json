@@ -1,0 +1,589 @@
+{
+  "songs": [
+    {
+      "id": "6825bfc5-2edf-49f2-8c35-6b9af594107a",
+      "title": "Rhiannon",
+      "artist": "Fleetwood Mac",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "c0cffa5c-4afc-4cb3-bdb2-fa68ab65f457",
+      "title": "Weir",
+      "artist": "Killing Heidi",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "326ce87d-ed7d-48a9-a3ce-bce08627e0cb",
+      "title": "Eagle Rock",
+      "artist": "Daddy Cool",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "44c373e0-1067-4c84-a16f-b968e5ebed70",
+      "title": "Don't Change",
+      "artist": "Grinspoon",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "863386a2-00e6-4283-8b1a-25f2b78eb890",
+      "title": "Down To The Waterline",
+      "artist": "Dire Straits",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 2
+    },
+    {
+      "id": "5918268b-27e8-417c-873f-15c3a6b5bb65",
+      "title": "Sultans Of Swing",
+      "artist": "Dire Straits",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "e707d29f-3db9-4ebb-97c3-b7f6ff6c001e",
+      "title": "Jeep On 35",
+      "artist": "John Scofield",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 1
+    },
+    {
+      "id": "ab2a62fc-098c-4dd2-a1df-ab97f3eaf8d1",
+      "title": "Layla",
+      "artist": "Eric Clapton",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 2
+    },
+    {
+      "id": "94b62e10-2c0c-41c4-9e03-d738a2d4e83c",
+      "title": "Green Eyes",
+      "artist": "Coldplay",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "b419a68a-7316-445d-9945-b55543359ebe",
+      "title": "Rosanna",
+      "artist": "Toto",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "0b93db36-be51-47b6-bea3-10f02969ab6f",
+      "title": "Black Hole Sun",
+      "artist": "Soundgarden",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "26f8285b-e3be-4194-a80e-7745fa659ae7",
+      "title": "Ain't Nobody",
+      "artist": "Chaka Khan",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 1
+    },
+    {
+      "id": "45be695e-d0f1-45d2-af43-a92a3621cb13",
+      "title": "Don't Dream It's Over",
+      "artist": "Crowded House",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 1
+    },
+    {
+      "id": "0210c0dd-a471-42bf-8514-9bfc84218273",
+      "title": "Come Together",
+      "artist": "The Beatles",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "364a301e-a078-4d66-bcae-ad2e5bbbe369",
+      "title": "Shakey Ground",
+      "artist": "The Temptations",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "c2b82417-5722-45a3-8dc6-bb8c5d02ae9a",
+      "title": "Superstition",
+      "artist": "Stevie Wonder / Jeff Beck",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 3
+    },
+    {
+      "id": "5089ce04-e632-4ffc-8285-8d93ca932034",
+      "title": "The Chain",
+      "artist": "Fleetwood Mac",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 1
+    },
+    {
+      "id": "5d289aad-a57e-4251-a23a-63a77f91d7bc",
+      "title": "Silver Springs",
+      "artist": "Fleetwood Mac",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 3
+    },
+    {
+      "id": "a1b63e96-b47b-4220-b9d3-16c185901601",
+      "title": "Red House",
+      "artist": "Jimi Hendrix",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "e34d488e-afd8-4b50-b85b-0154d972982a",
+      "title": "Purple Haze",
+      "artist": "Jimi Hendrix",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 2
+    },
+    {
+      "id": "dd7b8698-4284-4ee0-aa87-4f1e1f68fc54",
+      "title": "Dazed And Confused",
+      "artist": "Led Zeppelin",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 0
+    },
+    {
+      "id": "9d8ec47e-a2dd-4983-908f-55ef3d721c2b",
+      "title": "Are You Gonna Be My Girl",
+      "artist": "Jet",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 4
+    },
+    {
+      "id": "04f5f2d5-7650-47c1-90d8-8d9e714497fa",
+      "title": "Just A Girl",
+      "artist": "No Doubt",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 4
+    },
+    {
+      "id": "c4bc3ce2-9610-4994-a30c-1639cfb95d78",
+      "title": "Hotel California",
+      "artist": "The Eagles",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 3
+    },
+    {
+      "id": "bf8aca0d-a443-4669-928d-740f2fe13f34",
+      "title": "Black Magic Woman",
+      "artist": "Santana",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 4
+    },
+    {
+      "id": "f05b49af-978d-4ba5-b1df-fd2270f8baaa",
+      "title": "Help Me",
+      "artist": "Moondyne",
+      "isCover": false,
+      "notes": null,
+      "timesPlayed": 10
+    },
+    {
+      "id": "44153508-c7f5-4027-bb88-42ccdc65a1ec",
+      "title": "Hatman",
+      "artist": "Moondyne",
+      "isCover": false,
+      "notes": null,
+      "timesPlayed": 13
+    },
+    {
+      "id": "89192951-7ff5-4c55-a433-74e39bf27501",
+      "title": "Apples",
+      "artist": "Moondyne",
+      "isCover": false,
+      "notes": null,
+      "timesPlayed": 7
+    },
+    {
+      "id": "acd92256-9bf8-4f2e-bcc0-717a45800842",
+      "title": "Whole Lotta Love",
+      "artist": "Led Zeppelin",
+      "isCover": true,
+      "notes": null,
+      "timesPlayed": 6
+    }
+  ],
+  "gigs": [
+    {
+      "id": "3f6febb6-779d-44f4-bf03-c0702edc9de9",
+      "title": "South Street Ale House",
+      "venueName": "South Street Ale House",
+      "gigDate": "2024-01-10T20:00:00.000Z",
+      "status": "completed",
+      "notes": "First Gig!"
+    },
+    {
+      "id": "26c06a9f-af9c-4e73-a11c-e4defdb7f36d",
+      "title": "South Street Ale House",
+      "venueName": "South Street Ale House",
+      "gigDate": "2024-01-17T20:00:00.000Z",
+      "status": "completed",
+      "notes": null
+    },
+    {
+      "id": "80f38b1b-d185-4e57-a465-1f1b9021977d",
+      "title": "Taya Engagement Party",
+      "venueName": "Taya Engagement Party",
+      "gigDate": "2024-01-24T20:00:00.000Z",
+      "status": "completed",
+      "notes": null
+    },
+    {
+      "id": "7ec87dcd-2053-49a3-84de-8e6f99813dd3",
+      "title": "Zeke Engagement Party",
+      "venueName": "Zeke Engagement Party",
+      "gigDate": "2024-02-01T20:00:00.000Z",
+      "status": "completed",
+      "notes": null
+    },
+    {
+      "id": "4122448f-b7c4-409c-b4fc-f1435a07ac7b",
+      "title": "Birthday",
+      "venueName": "Birthday",
+      "gigDate": "2024-02-08T20:00:00.000Z",
+      "status": "completed",
+      "notes": null
+    },
+    {
+      "id": "4ef1d1c2-b654-4460-b08c-d807389588de",
+      "title": "SWA Party",
+      "venueName": "SWA Party",
+      "gigDate": "2024-02-15T20:00:00.000Z",
+      "status": "completed",
+      "notes": null
+    },
+    {
+      "id": "5784a6b4-f2c6-4fb9-b7b1-6c7024c6cee1",
+      "title": "Indi Bar",
+      "venueName": "Indi Bar",
+      "gigDate": "2024-02-22T20:00:00.000Z",
+      "status": "completed",
+      "notes": "Sunday Sesh"
+    },
+    {
+      "id": "f8e1d468-226f-49a4-9088-78bccfd0e613",
+      "title": "Sea Shepherd",
+      "venueName": "Sea Shepherd",
+      "gigDate": "2024-03-01T20:00:00.000Z",
+      "status": "completed",
+      "notes": null
+    },
+    {
+      "id": "9b5c0f4c-a973-4788-9415-27b430c23c31",
+      "title": "Indi Bar",
+      "venueName": "Indi Bar",
+      "gigDate": "2024-03-08T20:00:00.000Z",
+      "status": "completed",
+      "notes": "Sunday Sesh"
+    },
+    {
+      "id": "78af7be8-0a18-4e65-95a5-ff9e1e26d207",
+      "title": "Madi Birthday",
+      "venueName": "Madi Birthday",
+      "gigDate": "2024-03-15T20:00:00.000Z",
+      "status": "completed",
+      "notes": null
+    },
+    {
+      "id": "c7fda64d-1570-42bb-ad08-773e24127d6d",
+      "title": "Indi Bar",
+      "venueName": "Indi Bar",
+      "gigDate": "2024-03-22T20:00:00.000Z",
+      "status": "completed",
+      "notes": "Plug and Play"
+    },
+    {
+      "id": "cb696c6f-0d49-470e-a4b0-0aec36e4b2eb",
+      "title": "Indi Bar",
+      "venueName": "Indi Bar",
+      "gigDate": "2024-03-29T20:00:00.000Z",
+      "status": "completed",
+      "notes": "Plug and Play"
+    },
+    {
+      "id": "e009b525-5063-4e68-8fa7-22987a262f21",
+      "title": "Milk Bar",
+      "venueName": "Milk Bar",
+      "gigDate": "2024-04-05T20:00:00.000Z",
+      "status": "completed",
+      "notes": null
+    },
+    {
+      "id": "f956377b-a831-4a1c-9de5-e9c0a3a7d95c",
+      "title": "The Bird",
+      "venueName": "The Bird",
+      "gigDate": "2024-04-12T20:00:00.000Z",
+      "status": "completed",
+      "notes": "Supporting the Goddamn Darlings"
+    },
+    {
+      "id": "92f3e4af-5297-4d91-9ccd-9106f822f9da",
+      "title": "Indi Bar",
+      "venueName": "Indi Bar",
+      "gigDate": "2024-04-19T20:00:00.000Z",
+      "status": "completed",
+      "notes": "Toy Crown Single Launch"
+    },
+    {
+      "id": "b691aa43-68a1-44ce-947d-401c21b674c4",
+      "title": "Indi Bar",
+      "venueName": "Indi Bar",
+      "gigDate": "2024-04-26T20:00:00.000Z",
+      "status": "completed",
+      "notes": "Hello Stranger"
+    }
+  ],
+  "finances": [
+    {
+      "id": "cfe3a612-a047-472e-be06-74b6e916e842",
+      "title": "Sea Shepherd",
+      "type": "income",
+      "amount": 250.0,
+      "date": "2025-12-18T08:00:00",
+      "category": "Gig Pay",
+      "invoiceUrl": "https://drive.google.com/file/d/1pJQEaelJagSCD-T92QrfLXq5CvQw68ZP/view?usp=drive_link",
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "1e1d2ad5-0469-44a3-bba0-8094f92d9ed2",
+      "title": "Indi Bar - 2nd Feb Sunday Sesh",
+      "type": "income",
+      "amount": 119.45,
+      "date": "2026-05-25T08:00:00",
+      "category": "Gig Pay",
+      "invoiceUrl": "https://drive.google.com/file/d/1stmCs9qN2b1CCcaX_ntr79VK-jJ3AkfA/view?usp=drive_link",
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "d022ef23-9f43-4e81-ac0a-04a30a85b49e",
+      "title": "SWA Party",
+      "type": "income",
+      "amount": 250.0,
+      "date": "2025-12-17T08:00:00",
+      "category": "Gig Pay",
+      "invoiceUrl": "https://drive.google.com/file/d/1Qt-_Tnu4cQ9TevFK-ZvMZx51KjortZ4f/view?usp=drive_link",
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "9160e2a2-9495-4c15-887f-fe8ad33ffdb1",
+      "title": "The Bird with Goddamn Darlings",
+      "type": "income",
+      "amount": 160.0,
+      "date": "2026-05-13T08:00:00",
+      "category": "Gig Pay",
+      "invoiceUrl": null,
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "81a4801a-cd37-4274-a941-470c5ba2621a",
+      "title": "Cassius @ Indi Bar",
+      "type": "expense",
+      "amount": 120.0,
+      "date": "2026-02-04T08:00:00",
+      "category": "Photography",
+      "invoiceUrl": "https://drive.google.com/file/d/1jpzyj4m84k2h5KLx1Ra6ULGUeXwxtDGp/view?usp=drive_link",
+      "invoiceStatus": null
+    },
+    {
+      "id": "71c4adc3-b3c4-4617-bedb-9e5d4f326bb1",
+      "title": "Taya's Sister's Engagement",
+      "type": "income",
+      "amount": 500.0,
+      "date": "2025-10-28T08:00:00",
+      "category": "Gig Pay",
+      "invoiceUrl": null,
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "8368bd0c-0959-47bc-9f5b-78830bad982c",
+      "title": "Spotlight for Band Logo Print",
+      "type": "expense",
+      "amount": 50.5,
+      "date": "2025-11-05T08:00:00",
+      "category": "Other",
+      "invoiceUrl": null,
+      "invoiceStatus": null
+    },
+    {
+      "id": "9cc25e72-cf5b-4e23-8e91-9e545ecb867c",
+      "title": "The Carine",
+      "type": "income",
+      "amount": 600.0,
+      "date": "2025-11-06T08:00:00",
+      "category": "Gig Pay",
+      "invoiceUrl": null,
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "843353d0-a1e8-4863-9653-b5ffcdc63765",
+      "title": "Indi Bar - 22nd Feb Sunday Sesh",
+      "type": "income",
+      "amount": 197.05,
+      "date": "2026-05-25T08:00:00",
+      "category": "Gig Pay",
+      "invoiceUrl": null,
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "f2f2d6cb-f0d0-47e3-8145-68fafa65bd61",
+      "title": "Bank Account Interest",
+      "type": "income",
+      "amount": 0.24,
+      "date": "2025-11-01T08:00:00",
+      "category": "Credit Interest",
+      "invoiceUrl": null,
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "8d14817e-fd3b-4f97-818f-e1f919ff8c02",
+      "title": "Bank Account Interest",
+      "type": "income",
+      "amount": 3.21,
+      "date": "2025-12-01T08:00:00",
+      "category": "Credit Interest",
+      "invoiceUrl": null,
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "c87a16e8-9264-4359-809b-b1a968520d18",
+      "title": "Bank Account Interest",
+      "type": "income",
+      "amount": 4.4,
+      "date": "2026-01-01T08:00:00",
+      "category": "Credit Interest",
+      "invoiceUrl": null,
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "4b7f1865-840b-4a53-bb02-d065e603a774",
+      "title": "Bank Account Interest",
+      "type": "income",
+      "amount": 5.0,
+      "date": "2026-02-01T08:00:00",
+      "category": "Credit Interest",
+      "invoiceUrl": null,
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "f7b9dbd2-4760-4e70-96af-ba3ca5294387",
+      "title": "Milk Bar",
+      "type": "income",
+      "amount": 162.2,
+      "date": "2026-05-01T08:00:00",
+      "category": "Gig Pay",
+      "invoiceUrl": "https://drive.google.com/drive/u/0/folders/1DohyZn-nLYg7r7JOzD61CyPGOB3fW7VB",
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "b06b3a60-7d30-4ec2-bc5f-7a0ecd7e288f",
+      "title": "Hello Stranger Gig @ Indi Bar",
+      "type": "income",
+      "amount": 100.0,
+      "date": "2026-07-16T08:00:00",
+      "category": "Gig Pay",
+      "invoiceUrl": "https://drive.google.com/drive/u/0/folders/1DohyZn-nLYg7r7JOzD61CyPGOB3fW7VB",
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "56b8cf38-a8ae-481e-a2a1-3d7550a9bfb4",
+      "title": "Toy Crown Gig @ Indi Bar",
+      "type": "income",
+      "amount": 262.29,
+      "date": "2026-06-30T08:00:00",
+      "category": "Gig Pay",
+      "invoiceUrl": null,
+      "invoiceStatus": "paid"
+    },
+    {
+      "id": "3b90436b-15f4-4371-965e-5e1b8fae01fa",
+      "title": "Madi @ Indi Bar",
+      "type": "expense",
+      "amount": 80.67,
+      "date": "2026-06-25T08:00:00",
+      "category": "Photography",
+      "invoiceUrl": null,
+      "invoiceStatus": null
+    }
+  ],
+  "tasks": [
+    {
+      "id": "425f94c2-3129-457a-b3aa-82f38916e939",
+      "title": "Write new originals",
+      "status": "done",
+      "priority": "medium",
+      "assignedTo": "Band"
+    },
+    {
+      "id": "67dffafe-713e-4eb9-83de-630ac4e8674c",
+      "title": "Setup band bank account",
+      "status": "todo",
+      "priority": "medium",
+      "assignedTo": "Toby"
+    },
+    {
+      "id": "e1be5368-18cf-4d6e-a6a2-a3b855868ef6",
+      "title": "Get specific soundcheck song",
+      "status": "todo",
+      "priority": "medium",
+      "assignedTo": "Band"
+    },
+    {
+      "id": "0d1c67e2-7b68-453e-8051-1020d6a56392",
+      "title": "Record Help Me demo",
+      "status": "in_progress",
+      "priority": "high",
+      "assignedTo": "Toby"
+    },
+    {
+      "id": "261ca050-ed45-43b5-a9eb-023a34486a9e",
+      "title": "Record Apples demo",
+      "status": "in_progress",
+      "priority": "high",
+      "assignedTo": "Toby"
+    },
+    {
+      "id": "31b4ac7b-2e5c-4498-9f0c-2c600f9f2ebc",
+      "title": "Record Hatman demo",
+      "status": "done",
+      "priority": "high",
+      "assignedTo": "Toby"
+    },
+    {
+      "id": "42ecc31e-8384-44c4-971b-205d0bcf8c19",
+      "title": "Find and contact recording studio",
+      "status": "todo",
+      "priority": "medium",
+      "assignedTo": "Band"
+    }
+  ]
+}
