@@ -32,29 +32,6 @@ class DashboardScreen extends ConsumerWidget {
         titleSpacing: 16,
         title: Row(
           children: [
-            // Typographic Moondyne Brand
-            RichText(
-              text: const TextSpan(
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.0,
-                  color: AppColors.textPrimary,
-                ),
-                children: [
-                  TextSpan(text: 'MOONDYNE '),
-                  TextSpan(
-                    text: 'HQ',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-
             // Active Member Switcher Pill
             membersAsync.when(
               data: (members) {

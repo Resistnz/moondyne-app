@@ -5,7 +5,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../services/tax_export_service.dart';
 import 'finance_entry_dialog.dart';
+import 'treasury_charts_widget.dart';
 
 class FinanceScreen extends ConsumerStatefulWidget {
   const FinanceScreen({super.key});
@@ -26,6 +28,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       appBar: AppBar(
         title: const Text('Treasury & Invoices'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.table_view_outlined, size: 22, color: AppColors.primary),
+            tooltip: 'Export for Tax (Excel / CSV)',
+            onPressed: () {
+              final records = recordsAsync.value ?? [];
+              _handleTaxExport(context, records);
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.sync, size: 20),
             tooltip: 'Reseed Initial Records',
@@ -172,6 +182,59 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               loading: () => const Card(child: Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))),
               error: (e, _) => Text('Error: $e'),
             ),
+            const SizedBox(height: 10),
+
+            // Tax & Excel Export Quick Action Bar
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceLight,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.table_view, color: AppColors.primary, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Export for Tax Time', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary)),
+                        SizedBox(height: 2),
+                        Text('Generates .csv for Microsoft Excel & ATO records', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                      ],
+                    ),
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                    ),
+                    icon: const Icon(Icons.file_download, size: 16),
+                    label: const Text('Export Excel'),
+                    onPressed: () {
+                      final records = recordsAsync.value ?? [];
+                      _handleTaxExport(context, records);
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Financial Graphs & Trends Widget (Money over time & Cash Flow)
+            TreasuryChartsWidget(records: recordsAsync.value ?? []),
             const SizedBox(height: 12),
 
             // Tab Filters: All vs Owed to Band vs Need to Pay
@@ -526,6 +589,284 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _handleTaxExport(BuildContext context, List<Finance> records) async {
+    if (records.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No financial records available to export.')),
+      );
+      return;
+    }
+
+    // Show quick progress dialog
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(
+        child: Card(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(width: 20),
+                Text('Generating ATO Tax Export for Excel...'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      final summary = await TaxExportService.generateTaxExport(records);
+      if (context.mounted) {
+        Navigator.pop(context); // Close dialog
+        _showTaxExportSheet(context, summary);
+      }
+    } catch (e) {
+      if (context.mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error generating tax export: $e')),
+        );
+      }
+    }
+  }
+
+  void _showTaxExportSheet(BuildContext context, TaxExportSummary summary) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        final currencyFormat = NumberFormat.simpleCurrency();
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+
+                // Header Badge & Title
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.success.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.verified, size: 13, color: AppColors.success),
+                          SizedBox(width: 4),
+                          Text(
+                            'ATO Tax Compliant',
+                            style: TextStyle(
+                              color: AppColors.success,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 20, color: AppColors.textMuted),
+                      onPressed: () => Navigator.pop(sheetContext),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Tax Year Treasury Export (.CSV)',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Full ledger formatted for Microsoft Excel, Google Sheets, or accountant tax filing.',
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 16),
+
+                // Metrics Grid
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceLight,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildExportMetric(
+                              'Gross Income',
+                              currencyFormat.format(summary.totalIncome),
+                              AppColors.success,
+                            ),
+                          ),
+                          Container(width: 1, height: 36, color: AppColors.border),
+                          Expanded(
+                            child: _buildExportMetric(
+                              'Allowable Deductions',
+                              currencyFormat.format(summary.totalExpenses),
+                              AppColors.error,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Divider(color: AppColors.border, height: 1),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildExportMetric(
+                              'Net Taxable Profit',
+                              currencyFormat.format(summary.netTaxableProfit),
+                              AppColors.primary,
+                            ),
+                          ),
+                          Container(width: 1, height: 36, color: AppColors.border),
+                          Expanded(
+                            child: _buildExportMetric(
+                              'Transactions',
+                              '${summary.totalTransactions} items',
+                              AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // Category Deductions preview
+                if (summary.categoryBreakdown.isNotEmpty) ...[
+                  const Text(
+                    'DEDUCTIONS BY CATEGORY',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: summary.categoryBreakdown.entries.map((e) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceLight,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Text(
+                          '${e.key}: ${currencyFormat.format(e.value)}',
+                          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                // Action Buttons
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.share, size: 18),
+                  label: const Text(
+                    'Open / Share in Microsoft Excel',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                  onPressed: () {
+                    TaxExportService.shareFile(summary.filePath);
+                  },
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                    side: const BorderSide(color: AppColors.border),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: const Text(
+                    'Copy CSV to Clipboard',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                  onPressed: () {
+                    TaxExportService.copyToClipboard(summary.csvContent);
+                    Navigator.pop(sheetContext);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Tax ledger CSV copied! Paste directly into Google Sheets or Excel.'),
+                        backgroundColor: AppColors.success,
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildExportMetric(String label, String value, Color color) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: const TextStyle(fontSize: 10, color: AppColors.textMuted, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color),
+        ),
+      ],
     );
   }
 }

@@ -55,6 +55,7 @@ dependencies:
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
   sqlcipher_flutter_libs: ^0.7.0+eol
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:

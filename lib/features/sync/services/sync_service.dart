@@ -54,6 +54,8 @@ class SyncService {
     _statusController.add(_state);
     // Auto-sync every 30 seconds when app is open
     _periodicSyncTimer = Timer.periodic(const Duration(seconds: 30), (_) => syncNow());
+    // Auto-pull from Moondyne sync server by default always upon service creation
+    scheduleMicrotask(() => syncNow());
   }
 
   void _updateState(SyncStatusState newState) {
@@ -76,7 +78,7 @@ class SyncService {
       _wsChannel!.stream.listen(
         (data) {
           _updateState(_state.copyWith(isConnected: true));
-          // If server broadcasts a remote update event, trigger a pull
+          // If server broadcasts a remote update event, trigger an immediate pull
           syncNow();
         },
         onError: (err) {
@@ -87,6 +89,8 @@ class SyncService {
         },
       );
       _updateState(_state.copyWith(isConnected: true));
+      // Auto-pull immediately upon establishing connection to server
+      syncNow();
     } catch (_) {
       _updateState(_state.copyWith(isConnected: false));
     }
@@ -129,10 +133,16 @@ class SyncService {
           'venueName': g.venueName,
           'venueAddress': g.venueAddress,
           'gigDate': g.gigDate.toIso8601String(),
+          'loadInTime': g.loadInTime?.toIso8601String(),
           'callTime': g.callTime?.toIso8601String(),
           'setStartTime': g.setStartTime?.toIso8601String(),
           'setEndTime': g.setEndTime?.toIso8601String(),
+          'playDurationMinutes': g.playDurationMinutes,
+          'otherBands': g.otherBands,
+          'whatToBring': g.whatToBring,
           'payAmount': g.payAmount,
+          'isPaid': g.isPaid,
+          'invoiceSentDate': g.invoiceSentDate?.toIso8601String(),
           'status': g.status,
           'notes': g.notes,
           'updatedAt': g.updatedAt.toIso8601String(),
@@ -241,6 +251,7 @@ class SyncService {
   }
 
   Future<void> _applyRemoteDelta(Map<String, dynamic> delta) async {
+    // 1. Tasks
     final tasks = delta['tasks'] as List<dynamic>? ?? [];
     for (final item in tasks) {
       final map = item as Map<String, dynamic>;
@@ -254,6 +265,84 @@ class SyncService {
               priority: Value(map['priority'] as String? ?? 'medium'),
               status: Value(map['status'] as String? ?? 'todo'),
               completedAt: Value(map['completedAt'] != null ? DateTime.tryParse(map['completedAt']) : null),
+              updatedAt: Value(map['updatedAt'] != null ? DateTime.parse(map['updatedAt']) : DateTime.now()),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+
+    // 2. Gigs
+    final gigs = delta['gigs'] as List<dynamic>? ?? [];
+    for (final item in gigs) {
+      final map = item as Map<String, dynamic>;
+      await _db.into(_db.gigs).insertOnConflictUpdate(
+            GigsCompanion.insert(
+              id: map['id'] as String,
+              title: map['title'] as String,
+              venueName: map['venueName'] as String? ?? 'Venue',
+              venueAddress: Value(map['venueAddress'] as String?),
+              gigDate: map['gigDate'] != null ? DateTime.parse(map['gigDate']) : DateTime.now(),
+              loadInTime: Value(map['loadInTime'] != null ? DateTime.tryParse(map['loadInTime']) : null),
+              callTime: Value(map['callTime'] != null ? DateTime.tryParse(map['callTime']) : null),
+              setStartTime: Value(map['setStartTime'] != null ? DateTime.tryParse(map['setStartTime']) : null),
+              setEndTime: Value(map['setEndTime'] != null ? DateTime.tryParse(map['setEndTime']) : null),
+              playDurationMinutes: Value(map['playDurationMinutes'] as int?),
+              otherBands: Value(map['otherBands'] as String?),
+              whatToBring: Value(map['whatToBring'] as String?),
+              payAmount: Value((map['payAmount'] as num?)?.toDouble() ?? 0.0),
+              isPaid: Value(map['isPaid'] as bool? ?? false),
+              invoiceSentDate: Value(map['invoiceSentDate'] != null ? DateTime.tryParse(map['invoiceSentDate']) : null),
+              status: Value(map['status'] as String? ?? 'confirmed'),
+              notes: Value(map['notes'] as String?),
+              googleCalendarEventId: Value(map['googleCalendarEventId'] as String?),
+              updatedAt: Value(map['updatedAt'] != null ? DateTime.parse(map['updatedAt']) : DateTime.now()),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+
+    // 3. Songs Repertoire
+    final songs = delta['songs'] as List<dynamic>? ?? [];
+    for (final item in songs) {
+      final map = item as Map<String, dynamic>;
+      await _db.into(_db.songs).insertOnConflictUpdate(
+            SongsCompanion.insert(
+              id: map['id'] as String,
+              title: map['title'] as String,
+              artist: map['artist'] as String? ?? 'Moondyne',
+              isCover: Value(map['isCover'] as bool? ?? true),
+              songKey: Value(map['songKey'] as String?),
+              tempo: Value(map['tempo'] as int?),
+              tuning: Value(map['tuning'] as String?),
+              notes: Value(map['notes'] as String?),
+              lyricsUrl: Value(map['lyricsUrl'] as String?),
+              durationSeconds: Value(map['durationSeconds'] as int?),
+              timesPlayed: Value(map['timesPlayed'] as int? ?? 0),
+              isArchived: Value(map['isArchived'] as bool? ?? false),
+              updatedAt: Value(map['updatedAt'] != null ? DateTime.parse(map['updatedAt']) : DateTime.now()),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+
+    // 4. Finances & Invoices
+    final finances = delta['finances'] as List<dynamic>? ?? [];
+    for (final item in finances) {
+      final map = item as Map<String, dynamic>;
+      await _db.into(_db.finances).insertOnConflictUpdate(
+            FinancesCompanion.insert(
+              id: map['id'] as String,
+              title: map['title'] as String,
+              type: map['type'] as String? ?? 'expense',
+              amount: (map['amount'] as num?)?.toDouble() ?? 0.0,
+              date: map['date'] != null ? DateTime.parse(map['date']) : DateTime.now(),
+              category: map['category'] as String? ?? 'General',
+              gigId: Value(map['gigId'] as String?),
+              invoiceNumber: Value(map['invoiceNumber'] as String?),
+              invoiceStatus: Value(map['invoiceStatus'] as String?),
+              invoiceUrl: Value(map['invoiceUrl'] as String?),
+              notes: Value(map['notes'] as String?),
+              recordedBy: Value(map['recordedBy'] as String?),
               updatedAt: Value(map['updatedAt'] != null ? DateTime.parse(map['updatedAt']) : DateTime.now()),
               syncStatus: const Value('synced'),
             ),

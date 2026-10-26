@@ -64,6 +64,8 @@ class _MoondyneBandAppState extends ConsumerState<MoondyneBandApp> {
 
     // Start background sync & WebSocket connection
     await sync?.connectWebSocket();
+    // Auto-pull latest records from Moondyne sync server by default always
+    await sync?.syncNow();
   }
 
   @override
