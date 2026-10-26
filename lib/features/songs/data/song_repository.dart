@@ -132,6 +132,15 @@ class SongRepository {
   }
 
   Future<void> deleteSong(String id) async {
+    // Record deletion in sync queue so it propagates to Oracle VM server and band members
+    await _db.into(_db.syncQueue).insert(
+          SyncQueueCompanion.insert(
+            entityTable: 'songs',
+            recordId: id,
+            action: 'delete',
+            payloadJson: '{}',
+          ),
+        );
     await (_db.delete(_db.songs)..where((t) => t.id.equals(id))).go();
   }
 

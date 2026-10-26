@@ -363,33 +363,28 @@ class DashboardScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
 
-              // 4. Financial Summary Snapshot
+              // 4. Financial Summary Snapshot (Entire Card Clickable to open Treasury)
               financeSummaryAsync.when(
                 data: (summary) {
                   return Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text('Band Treasury', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                              TextButton(
-                                style: TextButton.styleFrom(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: Size.zero,
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                ),
-                                onPressed: () {
-                                  Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceScreen()));
-                                },
-                                child: const Text('View Full Ledger', style: TextStyle(fontSize: 12)),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceScreen()));
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: const [
+                                Text('Band Treasury', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
                           Row(
                             children: [
                               Expanded(
@@ -442,7 +437,8 @@ class DashboardScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                  );
+                  ),
+                );
                 },
                 loading: () => const SizedBox.shrink(),
                 error: (_, _) => const SizedBox.shrink(),

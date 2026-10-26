@@ -43,21 +43,6 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
               );
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.sync),
-            tooltip: 'Sync Moondyne Catalog',
-            onPressed: () async {
-              final repo = ref.read(songRepositoryProvider);
-              if (repo != null) {
-                await repo.seedMoondyneRepertoire();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Moondyne repertoire catalog synchronized.')),
-                  );
-                }
-              }
-            },
-          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -136,14 +121,6 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
                         Text(
                           query.isNotEmpty ? 'No songs matching "$query"' : 'No songs in repertoire yet',
                           style: const TextStyle(color: AppColors.textSecondary, fontSize: 15),
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          onPressed: () async {
-                            final repo = ref.read(songRepositoryProvider);
-                            await repo?.seedMoondyneRepertoire();
-                          },
-                          child: const Text('Load Moondyne Setlist Catalog'),
                         ),
                       ],
                     ),

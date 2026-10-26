@@ -112,7 +112,14 @@ class SyncService {
       final pendingSongs = await (_db.select(_db.songs)..where((t) => t.syncStatus.equals('pending'))).get();
       final pendingFinances = await (_db.select(_db.finances)..where((t) => t.syncStatus.equals('pending'))).get();
 
-      final totalPending = pendingTasks.length + pendingGigs.length + pendingSongs.length + pendingFinances.length;
+      // Gather pending deletions from sync queue
+      final pendingDeletions = await (_db.select(_db.syncQueue)..where((t) => t.action.equals('delete'))).get();
+      final deletedTasks = pendingDeletions.where((d) => d.entityTable == 'tasks').map((d) => d.recordId).toList();
+      final deletedGigs = pendingDeletions.where((d) => d.entityTable == 'gigs').map((d) => d.recordId).toList();
+      final deletedSongs = pendingDeletions.where((d) => d.entityTable == 'songs').map((d) => d.recordId).toList();
+      final deletedFinances = pendingDeletions.where((d) => d.entityTable == 'finances').map((d) => d.recordId).toList();
+
+      final totalPending = pendingTasks.length + pendingGigs.length + pendingSongs.length + pendingFinances.length + pendingDeletions.length;
       _updateState(_state.copyWith(pendingCount: totalPending));
 
       final pushPayload = {
@@ -169,6 +176,10 @@ class SyncService {
           'invoiceStatus': f.invoiceStatus,
           'updatedAt': f.updatedAt.toIso8601String(),
         }).toList(),
+        'deletedTasks': deletedTasks,
+        'deletedGigs': deletedGigs,
+        'deletedSongs': deletedSongs,
+        'deletedFinances': deletedFinances,
       };
 
       // 2. HTTP Push to Oracle VM
@@ -190,6 +201,12 @@ class SyncService {
           songIds: pendingSongs.map((e) => e.id).toList(),
           financeIds: pendingFinances.map((e) => e.id).toList(),
         );
+
+        // Clear pushed deletions from sync queue
+        if (pendingDeletions.isNotEmpty) {
+          final delIds = pendingDeletions.map((d) => d.id).toList();
+          await (_db.delete(_db.syncQueue)..where((t) => t.id.isIn(delIds))).go();
+        }
       }
 
       // 3. HTTP Pull delta from Oracle VM
@@ -251,13 +268,41 @@ class SyncService {
   }
 
   Future<void> _applyRemoteDelta(Map<String, dynamic> delta) async {
+    // 0. Process remote deletions from other band members / server
+    final deleted = delta['deleted'] as Map<String, dynamic>? ?? {};
+    final delTasks = List<String>.from(deleted['tasks'] ?? []);
+    final delGigs = List<String>.from(deleted['gigs'] ?? []);
+    final delSongs = List<String>.from(deleted['songs'] ?? []);
+    final delFinances = List<String>.from(deleted['finances'] ?? []);
+
+    if (delTasks.isNotEmpty) {
+      await (_db.delete(_db.tasks)..where((t) => t.id.isIn(delTasks))).go();
+    }
+    if (delGigs.isNotEmpty) {
+      await (_db.delete(_db.gigs)..where((t) => t.id.isIn(delGigs))).go();
+      await (_db.delete(_db.gigSetlists)..where((t) => t.gigId.isIn(delGigs))).go();
+    }
+    if (delSongs.isNotEmpty) {
+      await (_db.delete(_db.songs)..where((t) => t.id.isIn(delSongs))).go();
+    }
+    if (delFinances.isNotEmpty) {
+      await (_db.delete(_db.finances)..where((t) => t.id.isIn(delFinances))).go();
+    }
+
+    // Check local pending deletions so we never resurrect an item the user deleted locally
+    final localDeletions = await (_db.select(_db.syncQueue)..where((t) => t.action.equals('delete'))).get();
+    final localDeletedIds = localDeletions.map((d) => d.recordId).toSet();
+
     // 1. Tasks
     final tasks = delta['tasks'] as List<dynamic>? ?? [];
     for (final item in tasks) {
       final map = item as Map<String, dynamic>;
+      final id = map['id'] as String;
+      if (localDeletedIds.contains(id)) continue;
+
       await _db.into(_db.tasks).insertOnConflictUpdate(
             TasksCompanion.insert(
-              id: map['id'] as String,
+              id: id,
               title: map['title'] as String,
               description: Value(map['description'] as String?),
               assignedTo: Value(map['assignedTo'] as String?),
@@ -275,9 +320,12 @@ class SyncService {
     final gigs = delta['gigs'] as List<dynamic>? ?? [];
     for (final item in gigs) {
       final map = item as Map<String, dynamic>;
+      final id = map['id'] as String;
+      if (localDeletedIds.contains(id)) continue;
+
       await _db.into(_db.gigs).insertOnConflictUpdate(
             GigsCompanion.insert(
-              id: map['id'] as String,
+              id: id,
               title: map['title'] as String,
               venueName: map['venueName'] as String? ?? 'Venue',
               venueAddress: Value(map['venueAddress'] as String?),
@@ -305,9 +353,12 @@ class SyncService {
     final songs = delta['songs'] as List<dynamic>? ?? [];
     for (final item in songs) {
       final map = item as Map<String, dynamic>;
+      final id = map['id'] as String;
+      if (localDeletedIds.contains(id)) continue;
+
       await _db.into(_db.songs).insertOnConflictUpdate(
             SongsCompanion.insert(
-              id: map['id'] as String,
+              id: id,
               title: map['title'] as String,
               artist: map['artist'] as String? ?? 'Moondyne',
               isCover: Value(map['isCover'] as bool? ?? true),
@@ -329,9 +380,12 @@ class SyncService {
     final finances = delta['finances'] as List<dynamic>? ?? [];
     for (final item in finances) {
       final map = item as Map<String, dynamic>;
+      final id = map['id'] as String;
+      if (localDeletedIds.contains(id)) continue;
+
       await _db.into(_db.finances).insertOnConflictUpdate(
             FinancesCompanion.insert(
-              id: map['id'] as String,
+              id: id,
               title: map['title'] as String,
               type: map['type'] as String? ?? 'expense',
               amount: (map['amount'] as num?)?.toDouble() ?? 0.0,

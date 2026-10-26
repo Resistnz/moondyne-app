@@ -23,6 +23,7 @@ interface SyncStore {
   gigs: Map<string, any>;
   songs: Map<string, any>;
   finances: Map<string, any>;
+  tombstones: Map<string, { id: string; table: string; deletedAt: string }>;
 }
 
 const store: SyncStore = {
@@ -30,6 +31,7 @@ const store: SyncStore = {
   gigs: new Map(),
   songs: new Map(),
   finances: new Map(),
+  tombstones: new Map(),
 };
 
 function saveStore() {
@@ -42,6 +44,7 @@ function saveStore() {
       gigs: Array.from(store.gigs.entries()),
       songs: Array.from(store.songs.entries()),
       finances: Array.from(store.finances.entries()),
+      tombstones: Array.from(store.tombstones.entries()),
     };
     fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2), 'utf-8');
   } catch (err) {
@@ -58,7 +61,8 @@ function loadStore() {
       if (parsed.gigs) store.gigs = new Map(parsed.gigs);
       if (parsed.songs) store.songs = new Map(parsed.songs);
       if (parsed.finances) store.finances = new Map(parsed.finances);
-      console.log(`[Moondyne Sync Server] Loaded persisted data: ${store.songs.size} songs, ${store.gigs.size} gigs, ${store.finances.size} finances, ${store.tasks.size} tasks`);
+      if (parsed.tombstones) store.tombstones = new Map(parsed.tombstones);
+      console.log(`[Moondyne Sync Server] Loaded persisted data: ${store.songs.size} songs, ${store.gigs.size} gigs, ${store.finances.size} finances, ${store.tasks.size} tasks, ${store.tombstones.size} tombstones`);
     }
   } catch (err) {
     console.error('[Moondyne Sync Server] Error loading store:', err);
@@ -130,15 +134,17 @@ app.post('/api/webhooks/gmail', (req: Request, res: Response) => {
   }
 });
 
-// Push endpoint: Mobile phone sends new or updated records
+// Push endpoint: Mobile phone sends new, updated, or deleted records
 app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
-  const { tasks, gigs, songs, finances } = req.body;
+  const { tasks, gigs, songs, finances, deletedTasks, deletedGigs, deletedSongs, deletedFinances } = req.body;
+  const nowIso = new Date().toISOString();
   let updatedCount = 0;
 
+  // Process upserts
   if (Array.isArray(tasks)) {
     for (const t of tasks) {
       if (t.id) {
-        store.tasks.set(t.id, { ...t, serverUpdatedAt: new Date().toISOString() });
+        store.tasks.set(t.id, { ...t, serverUpdatedAt: nowIso });
         updatedCount++;
       }
     }
@@ -147,7 +153,7 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
   if (Array.isArray(gigs)) {
     for (const g of gigs) {
       if (g.id) {
-        store.gigs.set(g.id, { ...g, serverUpdatedAt: new Date().toISOString() });
+        store.gigs.set(g.id, { ...g, serverUpdatedAt: nowIso });
         updatedCount++;
       }
     }
@@ -156,7 +162,7 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
   if (Array.isArray(songs)) {
     for (const s of songs) {
       if (s.id) {
-        store.songs.set(s.id, { ...s, serverUpdatedAt: new Date().toISOString() });
+        store.songs.set(s.id, { ...s, serverUpdatedAt: nowIso });
         updatedCount++;
       }
     }
@@ -165,7 +171,48 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
   if (Array.isArray(finances)) {
     for (const f of finances) {
       if (f.id) {
-        store.finances.set(f.id, { ...f, serverUpdatedAt: new Date().toISOString() });
+        store.finances.set(f.id, { ...f, serverUpdatedAt: nowIso });
+        updatedCount++;
+      }
+    }
+  }
+
+  // Process deletions (tombstones)
+  if (Array.isArray(deletedTasks)) {
+    for (const id of deletedTasks) {
+      if (id) {
+        store.tasks.delete(id);
+        store.tombstones.set(`task_${id}`, { id, table: 'tasks', deletedAt: nowIso });
+        updatedCount++;
+      }
+    }
+  }
+
+  if (Array.isArray(deletedGigs)) {
+    for (const id of deletedGigs) {
+      if (id) {
+        store.gigs.delete(id);
+        store.tombstones.set(`gig_${id}`, { id, table: 'gigs', deletedAt: nowIso });
+        updatedCount++;
+      }
+    }
+  }
+
+  if (Array.isArray(deletedSongs)) {
+    for (const id of deletedSongs) {
+      if (id) {
+        store.songs.delete(id);
+        store.tombstones.set(`song_${id}`, { id, table: 'songs', deletedAt: nowIso });
+        updatedCount++;
+      }
+    }
+  }
+
+  if (Array.isArray(deletedFinances)) {
+    for (const id of deletedFinances) {
+      if (id) {
+        store.finances.delete(id);
+        store.tombstones.set(`finance_${id}`, { id, table: 'finances', deletedAt: nowIso });
         updatedCount++;
       }
     }
@@ -175,7 +222,7 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
   const broadcastPayload = JSON.stringify({
     event: 'DELTA_UPDATE',
     updatedCount,
-    timestamp: new Date().toISOString(),
+    timestamp: nowIso,
   });
 
   for (const client of wss.clients) {
@@ -189,7 +236,7 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
   res.json({ success: true, recordsProcessed: updatedCount });
 });
 
-// Pull endpoint: Mobile phone requests records changed since a timestamp
+// Pull endpoint: Mobile phone requests records changed or deleted since a timestamp
 app.get('/api/sync/pull', authMiddleware, (req: Request, res: Response) => {
   const sinceStr = req.query.since as string;
   const sinceDate = sinceStr ? new Date(sinceStr).getTime() : 0;
@@ -201,11 +248,21 @@ app.get('/api/sync/pull', authMiddleware, (req: Request, res: Response) => {
     });
   }
 
+  const tombstonesSince = Array.from(store.tombstones.values()).filter(
+    (t) => new Date(t.deletedAt).getTime() > sinceDate
+  );
+
   res.json({
     tasks: filterRecent(store.tasks),
     gigs: filterRecent(store.gigs),
     songs: filterRecent(store.songs),
     finances: filterRecent(store.finances),
+    deleted: {
+      tasks: tombstonesSince.filter((t) => t.table === 'tasks').map((t) => t.id),
+      gigs: tombstonesSince.filter((t) => t.table === 'gigs').map((t) => t.id),
+      songs: tombstonesSince.filter((t) => t.table === 'songs').map((t) => t.id),
+      finances: tombstonesSince.filter((t) => t.table === 'finances').map((t) => t.id),
+    },
     timestamp: new Date().toISOString(),
   });
 });

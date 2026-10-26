@@ -28,8 +28,8 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
           IconButton(
             icon: _isSyncing
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.sync),
-            tooltip: 'Sync Band Gmail',
+                : const Icon(Icons.refresh),
+            tooltip: 'Check Band Gmail',
             onPressed: _isSyncing
                 ? null
                 : () async {
@@ -37,7 +37,6 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
                     final g = ref.read(gmailServiceProvider);
                     if (g != null) {
                       await g.syncLatestEmailsFromGmail();
-                      await g.seedInitialEmails();
                     }
                     setState(() => _isSyncing = false);
                   },
@@ -115,20 +114,12 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
                   return Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.mark_email_read_outlined, size: 48, color: AppColors.textMuted),
-                        const SizedBox(height: 12),
-                        const Text(
+                      children: const [
+                        Icon(Icons.mark_email_read_outlined, size: 48, color: AppColors.textMuted),
+                        SizedBox(height: 12),
+                        Text(
                           'No incoming emails found.',
                           style: TextStyle(color: AppColors.textSecondary, fontSize: 16),
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          onPressed: () async {
-                            final g = ref.read(gmailServiceProvider);
-                            await g?.seedInitialEmails();
-                          },
-                          child: const Text('Load Demo Band Inquiries'),
                         ),
                       ],
                     ),

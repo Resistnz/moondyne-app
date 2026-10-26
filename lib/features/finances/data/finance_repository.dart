@@ -173,6 +173,15 @@ class FinanceRepository {
   }
 
   Future<void> deleteRecord(String id) async {
+    // Record deletion in sync queue so it propagates to Oracle VM server and band members
+    await _db.into(_db.syncQueue).insert(
+          SyncQueueCompanion.insert(
+            entityTable: 'finances',
+            recordId: id,
+            action: 'delete',
+            payloadJson: '{}',
+          ),
+        );
     await (_db.delete(_db.finances)..where((t) => t.id.equals(id))).go();
   }
 
@@ -181,7 +190,7 @@ class FinanceRepository {
     final count = await (_db.select(_db.finances)..limit(1)).get();
     if (count.isNotEmpty) return;
 
-    // 1. Insert historical transactions from BandHQ
+    // Insert historical transactions from BandHQ
     await _db.batch((batch) {
       for (final f in InitialMoondyneData.finances) {
         final parsedDate = DateTime.tryParse(f['date'] as String) ?? DateTime.now();
@@ -203,35 +212,5 @@ class FinanceRepository {
         );
       }
     });
-
-    final now = DateTime.now();
-
-    // 2. Pending Gig Invoice (Owed to the band from a recent show)
-    await addRecord(
-      title: 'Invoice #MD-2026-04: Indi Bar Headline',
-      type: 'invoice',
-      amount: 600.00,
-      date: now.subtract(const Duration(days: 2)),
-      category: 'Gig',
-      invoiceNumber: 'MD-2026-04',
-      invoiceStatus: 'pending',
-      invoiceUrl: 'https://drive.google.com/drive/u/0/folders/1DohyZn-nLYg7r7JOzD61CyPGOB3fW7VB',
-      recordedBy: 'Toby',
-      notes: 'Show completed. Sometime later venue reached out and confirmed amount: \$600. Invoice sent, awaiting EFT payment.',
-    );
-
-    // 3. Need to Pay: Bill owed to contractor (e.g. Photography hired by the band)
-    await addRecord(
-      title: 'Invoice #PH-882: Liam Visuals (Gig Photography & Promo)',
-      type: 'bill',
-      amount: 250.00,
-      date: now.subtract(const Duration(days: 1)),
-      category: 'Photography',
-      invoiceNumber: 'PH-882',
-      invoiceStatus: 'need_to_pay',
-      invoiceUrl: 'https://drive.google.com/...',
-      recordedBy: 'Toby',
-      notes: 'Hired Liam for live gig photography and album promo shots. Need to pay before Friday.',
-    );
   }
 }

@@ -36,19 +36,6 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               _handleTaxExport(context, records);
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.sync, size: 20),
-            tooltip: 'Reseed Initial Records',
-            onPressed: () async {
-              final repo = ref.read(financeRepositoryProvider);
-              await repo?.seedInitialFinances();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Ledger synced with initial Moondyne data.')),
-                );
-              }
-            },
-          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -182,56 +169,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               loading: () => const Card(child: Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))),
               error: (e, _) => Text('Error: $e'),
             ),
-            const SizedBox(height: 10),
-
-            // Tax & Excel Export Quick Action Bar
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceLight,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.table_view, color: AppColors.primary, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Export for Tax Time', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary)),
-                        SizedBox(height: 2),
-                        Text('Generates .csv for Microsoft Excel & ATO records', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                      ],
-                    ),
-                  ),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                    ),
-                    icon: const Icon(Icons.file_download, size: 16),
-                    label: const Text('Export Excel'),
-                    onPressed: () {
-                      final records = recordsAsync.value ?? [];
-                      _handleTaxExport(context, records);
-                    },
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
 
             // Financial Graphs & Trends Widget (Money over time & Cash Flow)
             TreasuryChartsWidget(records: recordsAsync.value ?? []),
@@ -283,14 +221,6 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                             emptyMsg,
                             style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
                           ),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: () async {
-                              final repo = ref.read(financeRepositoryProvider);
-                              await repo?.seedInitialFinances();
-                            },
-                            child: const Text('Load Initial Ledger'),
-                          ),
                         ],
                       ),
                     ),
@@ -310,8 +240,76 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Text('Error loading ledger: $e'),
             ),
+            const SizedBox(height: 20),
+
+            // Tax & Excel Export Card (Placed below all information)
+            _buildTaxExportCard(context, recordsAsync.value ?? []),
+            const SizedBox(height: 24),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildTaxExportCard(BuildContext context, List<Finance> records) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLight,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.table_view, color: AppColors.primary, size: 22),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Export for Tax Time',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Export complete ledger to Excel (.csv) with tax summaries',
+                      style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              icon: const Icon(Icons.file_download, size: 18),
+              label: const Text(
+                'Export Tax Spreadsheet (Excel)',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
+              onPressed: () => _handleTaxExport(context, records),
+            ),
+          ),
+        ],
       ),
     );
   }

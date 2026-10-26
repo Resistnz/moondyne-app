@@ -25,21 +25,6 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Band Tasks'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.sync, size: 20),
-            tooltip: 'Reseed Moondyne Tasks',
-            onPressed: () async {
-              final repo = ref.read(taskRepositoryProvider);
-              await repo?.seedInitialTasks();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Moondyne band tasks synchronized.')),
-                );
-              }
-            },
-          ),
-        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add, size: 20),

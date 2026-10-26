@@ -301,18 +301,6 @@ Sarah Jenkins | Indian Ocean Hotel Accounts''';
       );
     }
 
-    if (financeRepo != null) {
-      await financeRepo!.addRecord(
-        title: 'Invoice: Indian Ocean Hotel (Indi Bar)',
-        type: 'invoice',
-        amount: 600.0,
-        date: DateTime.now(),
-        category: 'Gig',
-        invoiceStatus: 'pending',
-        notes: 'Tax invoice auto-generated for Friday headline show. EFT payment pending.',
-      );
-    }
-
     // 2. Stage Plot Request Email -> Automatically drafts reply with Moondyne Stage Plot + PDF link
     const sample2Subject = 'Moondyne Stage Plot & Input List - Saturday @ Rosemount';
     const sample2Body = '''G'day Toby,

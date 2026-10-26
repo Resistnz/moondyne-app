@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'core/constants/app_colors.dart';
 import 'core/constants/app_constants.dart';
 import 'core/notifications/notification_service.dart';
@@ -48,23 +49,22 @@ class _MoondyneBandAppState extends ConsumerState<MoondyneBandApp> {
   }
 
   Future<void> _bootstrapData() async {
-    // Seed initial Moondyne catalog, gigs, finances, tasks, and demo emails
     final songsRepo = ref.read(songRepositoryProvider);
     final gigsRepo = ref.read(gigRepositoryProvider);
-    final financeRepo = ref.read(financeRepositoryProvider);
-    final taskRepo = ref.read(taskRepositoryProvider);
-    final gmail = ref.read(gmailServiceProvider);
     final sync = ref.read(syncServiceProvider);
 
-    await songsRepo?.seedMoondyneRepertoire();
-    await gigsRepo?.seedInitialGigs();
-    await financeRepo?.seedInitialFinances();
-    await taskRepo?.seedInitialTasks();
-    await gmail?.seedInitialEmails();
+    // Only seed repertoire & historical gigs ONCE on the very first install
+    final prefs = await SharedPreferences.getInstance();
+    final hasBootstrapped = prefs.getBool('moondyne_app_bootstrapped_v3') ?? false;
+    if (!hasBootstrapped) {
+      await prefs.setBool('moondyne_app_bootstrapped_v3', true);
+      await songsRepo?.seedMoondyneRepertoire();
+      await gigsRepo?.seedInitialGigs();
+    }
 
     // Start background sync & WebSocket connection
     await sync?.connectWebSocket();
-    // Auto-pull latest records from Moondyne sync server by default always
+    // Auto-pull live records from Moondyne sync server by default always
     await sync?.syncNow();
   }
 

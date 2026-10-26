@@ -24,21 +24,6 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Gigs & Performances'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.sync),
-            tooltip: 'Reseed Moondyne Gigs',
-            onPressed: () async {
-              final repo = ref.read(gigRepositoryProvider);
-              await repo?.seedInitialGigs();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Moondyne gig schedule synchronized.')),
-                );
-              }
-            },
-          ),
-        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add, size: 20),
@@ -95,14 +80,6 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
                         Text(
                           _showUpcomingOnly ? 'No upcoming gigs booked.' : 'No past gig history recorded.',
                           style: const TextStyle(color: AppColors.textSecondary, fontSize: 15),
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          onPressed: () async {
-                            final repo = ref.read(gigRepositoryProvider);
-                            await repo?.seedInitialGigs();
-                          },
-                          child: const Text('Load Moondyne Gig Calendar'),
                         ),
                       ],
                     ),

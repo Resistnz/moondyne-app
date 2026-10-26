@@ -117,6 +117,15 @@ class GigRepository {
   }
 
   Future<void> deleteGig(String gigId) async {
+    // Record deletion in sync queue so it propagates to Oracle VM server and band members
+    await _db.into(_db.syncQueue).insert(
+          SyncQueueCompanion.insert(
+            entityTable: 'gigs',
+            recordId: gigId,
+            action: 'delete',
+            payloadJson: '{}',
+          ),
+        );
     // Delete setlists first
     await (_db.delete(_db.gigSetlists)..where((t) => t.gigId.equals(gigId))).go();
     await (_db.delete(_db.gigs)..where((t) => t.id.equals(gigId))).go();
