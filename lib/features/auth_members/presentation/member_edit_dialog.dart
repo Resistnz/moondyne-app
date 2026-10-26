@@ -19,8 +19,6 @@ class _MemberEditDialogState extends ConsumerState<MemberEditDialog> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _roleController;
-  late TextEditingController _emailController;
-  late TextEditingController _phoneController;
   late int _avatarColor;
 
   final List<int> _palette = const [
@@ -40,8 +38,6 @@ class _MemberEditDialogState extends ConsumerState<MemberEditDialog> {
     final m = widget.existingMember;
     _nameController = TextEditingController(text: m?.name ?? '');
     _roleController = TextEditingController(text: m?.role ?? 'Guitar');
-    _emailController = TextEditingController(text: m?.email ?? '');
-    _phoneController = TextEditingController(text: m?.phone ?? '');
     _avatarColor = m?.avatarColorValue ?? _palette.first;
   }
 
@@ -49,8 +45,6 @@ class _MemberEditDialogState extends ConsumerState<MemberEditDialog> {
   void dispose() {
     _nameController.dispose();
     _roleController.dispose();
-    _emailController.dispose();
-    _phoneController.dispose();
     super.dispose();
   }
 
@@ -132,18 +126,6 @@ class _MemberEditDialogState extends ConsumerState<MemberEditDialog> {
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter role' : null,
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email Address'),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
-                ),
                 const SizedBox(height: 20),
 
                 Row(
@@ -187,8 +169,6 @@ class _MemberEditDialogState extends ConsumerState<MemberEditDialog> {
 
                           final name = _nameController.text.trim();
                           final role = _roleController.text.trim();
-                          final email = _emailController.text.trim();
-                          final phone = _phoneController.text.trim();
 
                           if (isEditing) {
                             await repo.updateMember(
@@ -196,8 +176,6 @@ class _MemberEditDialogState extends ConsumerState<MemberEditDialog> {
                                 id: drift.Value(widget.existingMember!.id),
                                 name: drift.Value(name),
                                 role: drift.Value(role),
-                                email: drift.Value(email.isNotEmpty ? email : null),
-                                phone: drift.Value(phone.isNotEmpty ? phone : null),
                                 avatarColorValue: drift.Value(_avatarColor),
                               ),
                             );
@@ -207,8 +185,6 @@ class _MemberEditDialogState extends ConsumerState<MemberEditDialog> {
                                 id: drift.Value('mem_${const Uuid().v4()}'),
                                 name: drift.Value(name),
                                 role: drift.Value(role),
-                                email: drift.Value(email.isNotEmpty ? email : null),
-                                phone: drift.Value(phone.isNotEmpty ? phone : null),
                                 avatarColorValue: drift.Value(_avatarColor),
                               ),
                             );

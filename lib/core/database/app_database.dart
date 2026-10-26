@@ -25,13 +25,23 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration {
     return MigrationStrategy(
       onCreate: (Migrator m) async {
         await m.createAll();
+      },
+      onUpgrade: (Migrator m, int from, int to) async {
+        if (from < 2) {
+          await m.addColumn(gigs, gigs.loadInTime);
+          await m.addColumn(gigs, gigs.playDurationMinutes);
+          await m.addColumn(gigs, gigs.otherBands);
+          await m.addColumn(gigs, gigs.whatToBring);
+          await m.addColumn(gigs, gigs.isPaid);
+          await m.addColumn(gigs, gigs.invoiceSentDate);
+        }
       },
       beforeOpen: (details) async {
         // Seed default band members if empty

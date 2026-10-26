@@ -26,10 +26,16 @@ class Gigs extends Table {
   TextColumn get venueName => text()();
   TextColumn get venueAddress => text().nullable()();
   DateTimeColumn get gigDate => dateTime()();
+  DateTimeColumn get loadInTime => dateTime().nullable()();
   DateTimeColumn get callTime => dateTime().nullable()();
   DateTimeColumn get setStartTime => dateTime().nullable()();
   DateTimeColumn get setEndTime => dateTime().nullable()();
+  IntColumn get playDurationMinutes => integer().nullable()();
+  TextColumn get otherBands => text().nullable()(); // Other bands on the bill and their set times
+  TextColumn get whatToBring => text().nullable()(); // Gear & backline required
   RealColumn get payAmount => real().withDefault(const Constant(0.0))();
+  BoolColumn get isPaid => boolean().withDefault(const Constant(false))(); // Gig payment received
+  DateTimeColumn get invoiceSentDate => dateTime().nullable()();
   TextColumn get status => text().withDefault(const Constant('confirmed'))(); // draft, confirmed, completed, cancelled
   TextColumn get notes => text().nullable()();
   TextColumn get googleCalendarEventId => text().nullable()();

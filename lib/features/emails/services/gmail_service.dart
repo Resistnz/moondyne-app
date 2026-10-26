@@ -281,5 +281,58 @@ WAM Programming Team''';
             updatedAt: Value(now),
           ),
         );
+
+    const sample3Subject = 'RUNSHEET & SET TIMES: Moondyne Headline Live @ Indi Bar (Attached PDF)';
+    const sample3Body = '''Hey Toby & Moondyne,
+
+Attached is the official runsheet PDF for this Friday night at the Indi Bar.
+
+EVENT: Moondyne Headline Live
+VENUE: Indian Ocean Hotel (Indi Bar)
+ADDRESS: 23-27 Hastings St, Scarborough WA 6019
+DATE: Friday 14th November
+
+RUNSHEET / SET TIMES:
+- Load In: 6:00 PM
+- Band Call: 6:30 PM
+- 7:30 PM - 8:15 PM: The Silvers
+- 8:30 PM - 9:15 PM: Electric Sunset
+- 9:30 PM - 10:30 PM: Moondyne (Headline - 60 min set)
+- 10:45 PM - Late: Resident DJ
+
+GEAR & BACKLINE (WHAT TO BRING):
+Bands bring: Drum breakables (snare, cymbals, kick pedal), guitar combos & pedalboards, bass head.
+House provides: Full PA, vocal mics, drum shells (kick/toms/stands), Ampeg 8x10 bass cab.
+
+PAYMENT & NOTES:
+Agreed performance fee is \$600. Venue payout will be processed following the show once invoice is confirmed.
+Sound tech: Matty (0412 345 678). Hospitality includes 4 drink cards per band member.
+
+Attached File: [runsheet_indi_bar_nov14.pdf]
+
+Cheers,
+Liam | Indian Ocean Hotel''';
+
+    final draft3 = await _aiService.generateDraftReply(
+      senderName: 'Liam | Indian Ocean Hotel',
+      subject: sample3Subject,
+      incomingBody: sample3Body,
+    );
+
+    await _db.into(_db.emails).insert(
+          EmailsCompanion.insert(
+            id: 'email_runsheet_${_uuid.v4()}',
+            sender: 'bookings@indianoceanhotel.com.au',
+            senderName: const Value('Liam | Indian Ocean Hotel'),
+            subject: sample3Subject,
+            snippet: const Value('Attached is the official runsheet PDF for Friday night at Indi Bar...'),
+            bodyText: sample3Body,
+            receivedAt: now.subtract(const Duration(minutes: 45)),
+            isReplied: const Value(false),
+            autoDraftReply: Value(draft3),
+            draftStatus: const Value('pending_review'),
+            updatedAt: Value(now),
+          ),
+        );
   }
 }

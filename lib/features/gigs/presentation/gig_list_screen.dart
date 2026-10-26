@@ -243,14 +243,51 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
-                        if (gig.callTime != null) ...[
+                        if (gig.loadInTime != null)
+                          _buildMiniBadge(Icons.move_to_inbox, 'Load ${DateFormat("h:mm a").format(gig.loadInTime!)}'),
+                        if (gig.callTime != null)
                           _buildMiniBadge(Icons.alarm, 'Call ${DateFormat("h:mm a").format(gig.callTime!)}'),
-                          const SizedBox(width: 6),
-                        ],
-                        if (gig.setStartTime != null) ...[
+                        if (gig.setStartTime != null)
                           _buildMiniBadge(Icons.music_note, 'Set ${DateFormat("h:mm a").format(gig.setStartTime!)}'),
+                        if (!gig.gigDate.isAfter(DateTime.now())) ...[
+                          if (!gig.isPaid)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.warning.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: AppColors.warning.withValues(alpha: 0.35), width: 0.5),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.pending_actions, size: 10, color: AppColors.warning),
+                                  SizedBox(width: 4),
+                                  Text('Pending Invoice', style: TextStyle(color: AppColors.warning, fontSize: 10, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
+                            )
+                          else
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.success.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: AppColors.success.withValues(alpha: 0.35), width: 0.5),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.check, size: 10, color: AppColors.success),
+                                  SizedBox(width: 4),
+                                  Text('Paid', style: TextStyle(color: AppColors.success, fontSize: 10, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
+                            ),
                         ],
                       ],
                     ),

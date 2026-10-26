@@ -157,6 +157,11 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
     final hasDraftReady = email.draftStatus == 'pending_review' && email.autoDraftReply != null;
     final isReplied = email.isReplied || email.draftStatus == 'sent';
 
+    final isRunsheet = ('${email.subject} ${email.bodyText}').toLowerCase().contains('runsheet') ||
+        (('${email.subject} ${email.bodyText}').toLowerCase().contains('set times') &&
+            ('${email.subject} ${email.bodyText}').toLowerCase().contains('load in')) ||
+        ('${email.subject} ${email.bodyText}').toLowerCase().contains('.pdf');
+
     return Card(
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -176,10 +181,16 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   CircleAvatar(
-                    backgroundColor: (hasDraftReady ? AppColors.primary : AppColors.surfaceLight),
+                    backgroundColor: (isRunsheet
+                        ? AppColors.accent.withValues(alpha: 0.2)
+                        : (hasDraftReady ? AppColors.primary : AppColors.surfaceLight)),
                     child: Icon(
-                      hasDraftReady ? Icons.auto_awesome : Icons.mail,
-                      color: hasDraftReady ? const Color(0xFF0E1015) : AppColors.textSecondary,
+                      isRunsheet
+                          ? Icons.picture_as_pdf_outlined
+                          : (hasDraftReady ? Icons.auto_awesome : Icons.mail),
+                      color: isRunsheet
+                          ? AppColors.accent
+                          : (hasDraftReady ? const Color(0xFF0E1015) : AppColors.textSecondary),
                       size: 18,
                     ),
                   ),
@@ -224,41 +235,62 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  if (hasDraftReady)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.auto_awesome, size: 12, color: AppColors.primary),
-                          SizedBox(width: 4),
-                          Text('AI Draft Ready — Tap to Review', style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    )
-                  else if (isReplied)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.success.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.check, size: 12, color: AppColors.success),
-                          SizedBox(width: 4),
-                          Text('Replied', style: TextStyle(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    )
-                  else
-                    const SizedBox.shrink(),
+                  Wrap(
+                    spacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (isRunsheet)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.picture_as_pdf_outlined, size: 11, color: AppColors.accent),
+                              SizedBox(width: 4),
+                              Text('Runsheet PDF', style: TextStyle(color: AppColors.accent, fontSize: 10, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
+                      if (hasDraftReady)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.auto_awesome, size: 12, color: AppColors.primary),
+                              SizedBox(width: 4),
+                              Text('AI Draft Ready', style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        )
+                      else if (isReplied)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppColors.success.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.check, size: 12, color: AppColors.success),
+                              SizedBox(width: 4),
+                              Text('Replied', style: TextStyle(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
 
                   const Row(
                     mainAxisSize: MainAxisSize.min,

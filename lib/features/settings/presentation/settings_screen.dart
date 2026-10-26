@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../auth_members/presentation/member_edit_dialog.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -110,6 +111,87 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       },
                       loading: () => const SizedBox.shrink(),
                       error: (_, _) => const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Band Members & Roster Management Section (Relocated from Task Board)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.people_outline, color: AppColors.primary, size: 20),
+                            SizedBox(width: 8),
+                            Text('Band Roster & Members', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          ],
+                        ),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: const Icon(Icons.add, size: 16),
+                          label: const Text('Add Member', style: TextStyle(fontSize: 12)),
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (_) => const MemberEditDialog(),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('Manage band musicians and instruments.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                    const SizedBox(height: 12),
+                    membersAsync.when(
+                      data: (members) {
+                        return ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: members.length,
+                          separatorBuilder: (_, _) => const Divider(color: AppColors.border, height: 1),
+                          itemBuilder: (context, idx) {
+                            final m = members[idx];
+                            return ListTile(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                              leading: CircleAvatar(
+                                radius: 16,
+                                backgroundColor: Color(m.avatarColorValue),
+                                child: Text(
+                                  m.name[0],
+                                  style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.black87),
+                                ),
+                              ),
+                              title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                              subtitle: Text(m.role, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.textMuted),
+                                tooltip: 'Edit Member',
+                                onPressed: () {
+                                  showDialog(
+                                    context: context,
+                                    builder: (_) => MemberEditDialog(existingMember: m),
+                                  );
+                                },
+                              ),
+                            );
+                          },
+                        );
+                      },
+                      loading: () => const Center(child: CircularProgressIndicator()),
+                      error: (e, _) => Text('Error: $e'),
                     ),
                   ],
                 ),

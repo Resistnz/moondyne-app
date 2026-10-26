@@ -55,10 +55,16 @@ class GigRepository {
     required String venueName,
     String? venueAddress,
     required DateTime gigDate,
+    DateTime? loadInTime,
     DateTime? callTime,
     DateTime? setStartTime,
     DateTime? setEndTime,
+    int? playDurationMinutes,
+    String? otherBands,
+    String? whatToBring,
     double payAmount = 0.0,
+    bool isPaid = false,
+    DateTime? invoiceSentDate,
     String status = 'confirmed',
     String? notes,
     String? googleCalendarEventId,
@@ -71,10 +77,16 @@ class GigRepository {
             venueName: venueName.trim(),
             venueAddress: Value(venueAddress?.trim()),
             gigDate: gigDate,
+            loadInTime: Value(loadInTime),
             callTime: Value(callTime),
             setStartTime: Value(setStartTime),
             setEndTime: Value(setEndTime),
+            playDurationMinutes: Value(playDurationMinutes),
+            otherBands: Value(otherBands?.trim()),
+            whatToBring: Value(whatToBring?.trim()),
             payAmount: Value(payAmount),
+            isPaid: Value(isPaid),
+            invoiceSentDate: Value(invoiceSentDate),
             status: Value(status),
             notes: Value(notes?.trim()),
             googleCalendarEventId: Value(googleCalendarEventId),
@@ -88,6 +100,16 @@ class GigRepository {
   Future<void> updateGig(GigsCompanion gig) async {
     await (_db.update(_db.gigs)..where((t) => t.id.equals(gig.id.value))).write(
       gig.copyWith(
+        updatedAt: Value(DateTime.now()),
+        syncStatus: const Value('pending'),
+      ),
+    );
+  }
+
+  Future<void> markGigPaymentStatus(String gigId, bool isPaid) async {
+    await (_db.update(_db.gigs)..where((t) => t.id.equals(gigId))).write(
+      GigsCompanion(
+        isPaid: Value(isPaid),
         updatedAt: Value(DateTime.now()),
         syncStatus: const Value('pending'),
       ),
@@ -158,10 +180,13 @@ class GigRepository {
             title: g['title'] as String,
             venueName: g['venueName'] as String,
             gigDate: parsedDate,
+            loadInTime: Value(parsedDate.subtract(const Duration(hours: 2))),
             callTime: Value(parsedDate.subtract(const Duration(hours: 1, minutes: 30))),
             setStartTime: Value(parsedDate),
-            setEndTime: Value(parsedDate.add(const Duration(hours: 3))),
-            payAmount: const Value(0.0),
+            setEndTime: Value(parsedDate.add(const Duration(hours: 1, minutes: 15))),
+            playDurationMinutes: const Value(75),
+            payAmount: const Value(500.0),
+            isPaid: const Value(true), // Historical gigs have been paid
             status: const Value('completed'),
             notes: Value(g['notes'] as String?),
             updatedAt: Value(DateTime.now()),
@@ -190,19 +215,24 @@ class GigRepository {
       }
     });
 
-    // 3. Add an upcoming gig for the dashboard countdown
+    // 3. Add an upcoming gig with complete runsheet briefing for the dashboard countdown
     final now = DateTime.now();
     await addGig(
-      title: 'Moondyne Live at Indi Bar',
+      title: 'Moondyne Headline Live at Indi Bar',
       venueName: 'Indian Ocean Hotel (Indi Bar)',
-      venueAddress: '23-27 Hastings St, Scarborough WA',
+      venueAddress: '23-27 Hastings St, Scarborough WA 6019',
       gigDate: now.add(const Duration(days: 6, hours: 20)),
+      loadInTime: now.add(const Duration(days: 6, hours: 18)),
       callTime: now.add(const Duration(days: 6, hours: 18, minutes: 30)),
-      setStartTime: now.add(const Duration(days: 6, hours: 21)),
+      setStartTime: now.add(const Duration(days: 6, hours: 21, minutes: 30)),
       setEndTime: now.add(const Duration(days: 6, hours: 22, minutes: 30)),
+      playDurationMinutes: 60,
+      otherBands: '7:30 PM - 8:15 PM: The Silvers\n8:30 PM - 9:15 PM: Electric Sunset\n9:30 PM - 10:30 PM: Moondyne (Headline)\n10:45 PM - Late: DJ Set',
+      whatToBring: 'Bands bring: Drum breakables (snare, cymbals, kick pedal), guitar combos & pedalboards, bass head. House provides: Full PA & mics, drum shells (kick/toms/stands), Ampeg 8x10 bass cab.',
       payAmount: 600.0,
+      isPaid: false,
       status: 'confirmed',
-      notes: 'Headline 90 min slot. PA and sound tech provided by venue.',
+      notes: 'Sound tech: Matty (0412 345 678). Hospitality: 4 rider drink cards per band member.',
     );
   }
 }

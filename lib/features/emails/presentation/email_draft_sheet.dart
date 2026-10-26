@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../gigs/presentation/gig_edit_dialog.dart';
 
 class EmailDraftSheet extends ConsumerStatefulWidget {
   final Email email;
@@ -17,6 +18,14 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
   late TextEditingController _draftController;
   bool _isSending = false;
   bool _isRegenerating = false;
+  bool _isExtractingRunsheet = false;
+
+  bool get _isRunsheetEmail {
+    final text = '${widget.email.subject} ${widget.email.bodyText}'.toLowerCase();
+    return text.contains('runsheet') ||
+        (text.contains('set times') && text.contains('load in')) ||
+        text.contains('.pdf');
+  }
 
   @override
   void initState() {
@@ -131,6 +140,77 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Runsheet Document Detected Banner
+                  if (_isRunsheetEmail) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppColors.accent.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(Icons.picture_as_pdf_outlined, color: AppColors.accent, size: 22),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: const [
+                                Text(
+                                  'Runsheet Document Detected',
+                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.accent),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Venue schedule, load-in, lineup set times & gear checklist detected.',
+                                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.accent,
+                              foregroundColor: const Color(0xFF0E1015),
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            ),
+                            icon: _isExtractingRunsheet
+                                ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+                                : const Icon(Icons.auto_awesome, size: 14),
+                            label: const Text('Populate Gig', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                            onPressed: _isExtractingRunsheet
+                                ? null
+                                : () async {
+                                    setState(() => _isExtractingRunsheet = true);
+                                    final ai = ref.read(emailDraftAiServiceProvider);
+                                    if (ai != null) {
+                                      final runsheet = await ai.parseRunsheetFromEmailOrPdf(e.bodyText);
+                                      if (context.mounted) {
+                                        showDialog(
+                                          context: context,
+                                          builder: (_) => GigEditDialog(initialRunsheet: runsheet),
+                                        );
+                                      }
+                                    }
+                                    if (mounted) setState(() => _isExtractingRunsheet = false);
+                                  },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+
                   // Original Incoming Email Preview
                   Card(
                     color: AppColors.surfaceLight,

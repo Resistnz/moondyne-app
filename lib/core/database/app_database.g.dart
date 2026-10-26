@@ -866,6 +866,17 @@ class $GigsTable extends Gigs with TableInfo<$GigsTable, Gig> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _loadInTimeMeta = const VerificationMeta(
+    'loadInTime',
+  );
+  @override
+  late final GeneratedColumn<DateTime> loadInTime = GeneratedColumn<DateTime>(
+    'load_in_time',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _callTimeMeta = const VerificationMeta(
     'callTime',
   );
@@ -899,6 +910,38 @@ class $GigsTable extends Gigs with TableInfo<$GigsTable, Gig> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _playDurationMinutesMeta =
+      const VerificationMeta('playDurationMinutes');
+  @override
+  late final GeneratedColumn<int> playDurationMinutes = GeneratedColumn<int>(
+    'play_duration_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _otherBandsMeta = const VerificationMeta(
+    'otherBands',
+  );
+  @override
+  late final GeneratedColumn<String> otherBands = GeneratedColumn<String>(
+    'other_bands',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _whatToBringMeta = const VerificationMeta(
+    'whatToBring',
+  );
+  @override
+  late final GeneratedColumn<String> whatToBring = GeneratedColumn<String>(
+    'what_to_bring',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _payAmountMeta = const VerificationMeta(
     'payAmount',
   );
@@ -911,6 +954,31 @@ class $GigsTable extends Gigs with TableInfo<$GigsTable, Gig> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0.0),
   );
+  static const VerificationMeta _isPaidMeta = const VerificationMeta('isPaid');
+  @override
+  late final GeneratedColumn<bool> isPaid = GeneratedColumn<bool>(
+    'is_paid',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_paid" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _invoiceSentDateMeta = const VerificationMeta(
+    'invoiceSentDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> invoiceSentDate =
+      GeneratedColumn<DateTime>(
+        'invoice_sent_date',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _statusMeta = const VerificationMeta('status');
   @override
   late final GeneratedColumn<String> status = GeneratedColumn<String>(
@@ -972,10 +1040,16 @@ class $GigsTable extends Gigs with TableInfo<$GigsTable, Gig> {
     venueName,
     venueAddress,
     gigDate,
+    loadInTime,
     callTime,
     setStartTime,
     setEndTime,
+    playDurationMinutes,
+    otherBands,
+    whatToBring,
     payAmount,
+    isPaid,
+    invoiceSentDate,
     status,
     notes,
     googleCalendarEventId,
@@ -1032,6 +1106,15 @@ class $GigsTable extends Gigs with TableInfo<$GigsTable, Gig> {
     } else if (isInserting) {
       context.missing(_gigDateMeta);
     }
+    if (data.containsKey('load_in_time')) {
+      context.handle(
+        _loadInTimeMeta,
+        loadInTime.isAcceptableOrUnknown(
+          data['load_in_time']!,
+          _loadInTimeMeta,
+        ),
+      );
+    }
     if (data.containsKey('call_time')) {
       context.handle(
         _callTimeMeta,
@@ -1056,10 +1139,49 @@ class $GigsTable extends Gigs with TableInfo<$GigsTable, Gig> {
         ),
       );
     }
+    if (data.containsKey('play_duration_minutes')) {
+      context.handle(
+        _playDurationMinutesMeta,
+        playDurationMinutes.isAcceptableOrUnknown(
+          data['play_duration_minutes']!,
+          _playDurationMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('other_bands')) {
+      context.handle(
+        _otherBandsMeta,
+        otherBands.isAcceptableOrUnknown(data['other_bands']!, _otherBandsMeta),
+      );
+    }
+    if (data.containsKey('what_to_bring')) {
+      context.handle(
+        _whatToBringMeta,
+        whatToBring.isAcceptableOrUnknown(
+          data['what_to_bring']!,
+          _whatToBringMeta,
+        ),
+      );
+    }
     if (data.containsKey('pay_amount')) {
       context.handle(
         _payAmountMeta,
         payAmount.isAcceptableOrUnknown(data['pay_amount']!, _payAmountMeta),
+      );
+    }
+    if (data.containsKey('is_paid')) {
+      context.handle(
+        _isPaidMeta,
+        isPaid.isAcceptableOrUnknown(data['is_paid']!, _isPaidMeta),
+      );
+    }
+    if (data.containsKey('invoice_sent_date')) {
+      context.handle(
+        _invoiceSentDateMeta,
+        invoiceSentDate.isAcceptableOrUnknown(
+          data['invoice_sent_date']!,
+          _invoiceSentDateMeta,
+        ),
       );
     }
     if (data.containsKey('status')) {
@@ -1124,6 +1246,10 @@ class $GigsTable extends Gigs with TableInfo<$GigsTable, Gig> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}gig_date'],
       )!,
+      loadInTime: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}load_in_time'],
+      ),
       callTime: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}call_time'],
@@ -1136,10 +1262,30 @@ class $GigsTable extends Gigs with TableInfo<$GigsTable, Gig> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}set_end_time'],
       ),
+      playDurationMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}play_duration_minutes'],
+      ),
+      otherBands: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}other_bands'],
+      ),
+      whatToBring: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}what_to_bring'],
+      ),
       payAmount: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}pay_amount'],
       )!,
+      isPaid: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_paid'],
+      )!,
+      invoiceSentDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}invoice_sent_date'],
+      ),
       status: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}status'],
@@ -1175,10 +1321,16 @@ class Gig extends DataClass implements Insertable<Gig> {
   final String venueName;
   final String? venueAddress;
   final DateTime gigDate;
+  final DateTime? loadInTime;
   final DateTime? callTime;
   final DateTime? setStartTime;
   final DateTime? setEndTime;
+  final int? playDurationMinutes;
+  final String? otherBands;
+  final String? whatToBring;
   final double payAmount;
+  final bool isPaid;
+  final DateTime? invoiceSentDate;
   final String status;
   final String? notes;
   final String? googleCalendarEventId;
@@ -1190,10 +1342,16 @@ class Gig extends DataClass implements Insertable<Gig> {
     required this.venueName,
     this.venueAddress,
     required this.gigDate,
+    this.loadInTime,
     this.callTime,
     this.setStartTime,
     this.setEndTime,
+    this.playDurationMinutes,
+    this.otherBands,
+    this.whatToBring,
     required this.payAmount,
+    required this.isPaid,
+    this.invoiceSentDate,
     required this.status,
     this.notes,
     this.googleCalendarEventId,
@@ -1210,6 +1368,9 @@ class Gig extends DataClass implements Insertable<Gig> {
       map['venue_address'] = Variable<String>(venueAddress);
     }
     map['gig_date'] = Variable<DateTime>(gigDate);
+    if (!nullToAbsent || loadInTime != null) {
+      map['load_in_time'] = Variable<DateTime>(loadInTime);
+    }
     if (!nullToAbsent || callTime != null) {
       map['call_time'] = Variable<DateTime>(callTime);
     }
@@ -1219,7 +1380,20 @@ class Gig extends DataClass implements Insertable<Gig> {
     if (!nullToAbsent || setEndTime != null) {
       map['set_end_time'] = Variable<DateTime>(setEndTime);
     }
+    if (!nullToAbsent || playDurationMinutes != null) {
+      map['play_duration_minutes'] = Variable<int>(playDurationMinutes);
+    }
+    if (!nullToAbsent || otherBands != null) {
+      map['other_bands'] = Variable<String>(otherBands);
+    }
+    if (!nullToAbsent || whatToBring != null) {
+      map['what_to_bring'] = Variable<String>(whatToBring);
+    }
     map['pay_amount'] = Variable<double>(payAmount);
+    map['is_paid'] = Variable<bool>(isPaid);
+    if (!nullToAbsent || invoiceSentDate != null) {
+      map['invoice_sent_date'] = Variable<DateTime>(invoiceSentDate);
+    }
     map['status'] = Variable<String>(status);
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
@@ -1241,6 +1415,9 @@ class Gig extends DataClass implements Insertable<Gig> {
           ? const Value.absent()
           : Value(venueAddress),
       gigDate: Value(gigDate),
+      loadInTime: loadInTime == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loadInTime),
       callTime: callTime == null && nullToAbsent
           ? const Value.absent()
           : Value(callTime),
@@ -1250,7 +1427,20 @@ class Gig extends DataClass implements Insertable<Gig> {
       setEndTime: setEndTime == null && nullToAbsent
           ? const Value.absent()
           : Value(setEndTime),
+      playDurationMinutes: playDurationMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(playDurationMinutes),
+      otherBands: otherBands == null && nullToAbsent
+          ? const Value.absent()
+          : Value(otherBands),
+      whatToBring: whatToBring == null && nullToAbsent
+          ? const Value.absent()
+          : Value(whatToBring),
       payAmount: Value(payAmount),
+      isPaid: Value(isPaid),
+      invoiceSentDate: invoiceSentDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(invoiceSentDate),
       status: Value(status),
       notes: notes == null && nullToAbsent
           ? const Value.absent()
@@ -1274,10 +1464,18 @@ class Gig extends DataClass implements Insertable<Gig> {
       venueName: serializer.fromJson<String>(json['venueName']),
       venueAddress: serializer.fromJson<String?>(json['venueAddress']),
       gigDate: serializer.fromJson<DateTime>(json['gigDate']),
+      loadInTime: serializer.fromJson<DateTime?>(json['loadInTime']),
       callTime: serializer.fromJson<DateTime?>(json['callTime']),
       setStartTime: serializer.fromJson<DateTime?>(json['setStartTime']),
       setEndTime: serializer.fromJson<DateTime?>(json['setEndTime']),
+      playDurationMinutes: serializer.fromJson<int?>(
+        json['playDurationMinutes'],
+      ),
+      otherBands: serializer.fromJson<String?>(json['otherBands']),
+      whatToBring: serializer.fromJson<String?>(json['whatToBring']),
       payAmount: serializer.fromJson<double>(json['payAmount']),
+      isPaid: serializer.fromJson<bool>(json['isPaid']),
+      invoiceSentDate: serializer.fromJson<DateTime?>(json['invoiceSentDate']),
       status: serializer.fromJson<String>(json['status']),
       notes: serializer.fromJson<String?>(json['notes']),
       googleCalendarEventId: serializer.fromJson<String?>(
@@ -1296,10 +1494,16 @@ class Gig extends DataClass implements Insertable<Gig> {
       'venueName': serializer.toJson<String>(venueName),
       'venueAddress': serializer.toJson<String?>(venueAddress),
       'gigDate': serializer.toJson<DateTime>(gigDate),
+      'loadInTime': serializer.toJson<DateTime?>(loadInTime),
       'callTime': serializer.toJson<DateTime?>(callTime),
       'setStartTime': serializer.toJson<DateTime?>(setStartTime),
       'setEndTime': serializer.toJson<DateTime?>(setEndTime),
+      'playDurationMinutes': serializer.toJson<int?>(playDurationMinutes),
+      'otherBands': serializer.toJson<String?>(otherBands),
+      'whatToBring': serializer.toJson<String?>(whatToBring),
       'payAmount': serializer.toJson<double>(payAmount),
+      'isPaid': serializer.toJson<bool>(isPaid),
+      'invoiceSentDate': serializer.toJson<DateTime?>(invoiceSentDate),
       'status': serializer.toJson<String>(status),
       'notes': serializer.toJson<String?>(notes),
       'googleCalendarEventId': serializer.toJson<String?>(
@@ -1316,10 +1520,16 @@ class Gig extends DataClass implements Insertable<Gig> {
     String? venueName,
     Value<String?> venueAddress = const Value.absent(),
     DateTime? gigDate,
+    Value<DateTime?> loadInTime = const Value.absent(),
     Value<DateTime?> callTime = const Value.absent(),
     Value<DateTime?> setStartTime = const Value.absent(),
     Value<DateTime?> setEndTime = const Value.absent(),
+    Value<int?> playDurationMinutes = const Value.absent(),
+    Value<String?> otherBands = const Value.absent(),
+    Value<String?> whatToBring = const Value.absent(),
     double? payAmount,
+    bool? isPaid,
+    Value<DateTime?> invoiceSentDate = const Value.absent(),
     String? status,
     Value<String?> notes = const Value.absent(),
     Value<String?> googleCalendarEventId = const Value.absent(),
@@ -1331,10 +1541,20 @@ class Gig extends DataClass implements Insertable<Gig> {
     venueName: venueName ?? this.venueName,
     venueAddress: venueAddress.present ? venueAddress.value : this.venueAddress,
     gigDate: gigDate ?? this.gigDate,
+    loadInTime: loadInTime.present ? loadInTime.value : this.loadInTime,
     callTime: callTime.present ? callTime.value : this.callTime,
     setStartTime: setStartTime.present ? setStartTime.value : this.setStartTime,
     setEndTime: setEndTime.present ? setEndTime.value : this.setEndTime,
+    playDurationMinutes: playDurationMinutes.present
+        ? playDurationMinutes.value
+        : this.playDurationMinutes,
+    otherBands: otherBands.present ? otherBands.value : this.otherBands,
+    whatToBring: whatToBring.present ? whatToBring.value : this.whatToBring,
     payAmount: payAmount ?? this.payAmount,
+    isPaid: isPaid ?? this.isPaid,
+    invoiceSentDate: invoiceSentDate.present
+        ? invoiceSentDate.value
+        : this.invoiceSentDate,
     status: status ?? this.status,
     notes: notes.present ? notes.value : this.notes,
     googleCalendarEventId: googleCalendarEventId.present
@@ -1352,6 +1572,9 @@ class Gig extends DataClass implements Insertable<Gig> {
           ? data.venueAddress.value
           : this.venueAddress,
       gigDate: data.gigDate.present ? data.gigDate.value : this.gigDate,
+      loadInTime: data.loadInTime.present
+          ? data.loadInTime.value
+          : this.loadInTime,
       callTime: data.callTime.present ? data.callTime.value : this.callTime,
       setStartTime: data.setStartTime.present
           ? data.setStartTime.value
@@ -1359,7 +1582,20 @@ class Gig extends DataClass implements Insertable<Gig> {
       setEndTime: data.setEndTime.present
           ? data.setEndTime.value
           : this.setEndTime,
+      playDurationMinutes: data.playDurationMinutes.present
+          ? data.playDurationMinutes.value
+          : this.playDurationMinutes,
+      otherBands: data.otherBands.present
+          ? data.otherBands.value
+          : this.otherBands,
+      whatToBring: data.whatToBring.present
+          ? data.whatToBring.value
+          : this.whatToBring,
       payAmount: data.payAmount.present ? data.payAmount.value : this.payAmount,
+      isPaid: data.isPaid.present ? data.isPaid.value : this.isPaid,
+      invoiceSentDate: data.invoiceSentDate.present
+          ? data.invoiceSentDate.value
+          : this.invoiceSentDate,
       status: data.status.present ? data.status.value : this.status,
       notes: data.notes.present ? data.notes.value : this.notes,
       googleCalendarEventId: data.googleCalendarEventId.present
@@ -1380,10 +1616,16 @@ class Gig extends DataClass implements Insertable<Gig> {
           ..write('venueName: $venueName, ')
           ..write('venueAddress: $venueAddress, ')
           ..write('gigDate: $gigDate, ')
+          ..write('loadInTime: $loadInTime, ')
           ..write('callTime: $callTime, ')
           ..write('setStartTime: $setStartTime, ')
           ..write('setEndTime: $setEndTime, ')
+          ..write('playDurationMinutes: $playDurationMinutes, ')
+          ..write('otherBands: $otherBands, ')
+          ..write('whatToBring: $whatToBring, ')
           ..write('payAmount: $payAmount, ')
+          ..write('isPaid: $isPaid, ')
+          ..write('invoiceSentDate: $invoiceSentDate, ')
           ..write('status: $status, ')
           ..write('notes: $notes, ')
           ..write('googleCalendarEventId: $googleCalendarEventId, ')
@@ -1400,10 +1642,16 @@ class Gig extends DataClass implements Insertable<Gig> {
     venueName,
     venueAddress,
     gigDate,
+    loadInTime,
     callTime,
     setStartTime,
     setEndTime,
+    playDurationMinutes,
+    otherBands,
+    whatToBring,
     payAmount,
+    isPaid,
+    invoiceSentDate,
     status,
     notes,
     googleCalendarEventId,
@@ -1419,10 +1667,16 @@ class Gig extends DataClass implements Insertable<Gig> {
           other.venueName == this.venueName &&
           other.venueAddress == this.venueAddress &&
           other.gigDate == this.gigDate &&
+          other.loadInTime == this.loadInTime &&
           other.callTime == this.callTime &&
           other.setStartTime == this.setStartTime &&
           other.setEndTime == this.setEndTime &&
+          other.playDurationMinutes == this.playDurationMinutes &&
+          other.otherBands == this.otherBands &&
+          other.whatToBring == this.whatToBring &&
           other.payAmount == this.payAmount &&
+          other.isPaid == this.isPaid &&
+          other.invoiceSentDate == this.invoiceSentDate &&
           other.status == this.status &&
           other.notes == this.notes &&
           other.googleCalendarEventId == this.googleCalendarEventId &&
@@ -1436,10 +1690,16 @@ class GigsCompanion extends UpdateCompanion<Gig> {
   final Value<String> venueName;
   final Value<String?> venueAddress;
   final Value<DateTime> gigDate;
+  final Value<DateTime?> loadInTime;
   final Value<DateTime?> callTime;
   final Value<DateTime?> setStartTime;
   final Value<DateTime?> setEndTime;
+  final Value<int?> playDurationMinutes;
+  final Value<String?> otherBands;
+  final Value<String?> whatToBring;
   final Value<double> payAmount;
+  final Value<bool> isPaid;
+  final Value<DateTime?> invoiceSentDate;
   final Value<String> status;
   final Value<String?> notes;
   final Value<String?> googleCalendarEventId;
@@ -1452,10 +1712,16 @@ class GigsCompanion extends UpdateCompanion<Gig> {
     this.venueName = const Value.absent(),
     this.venueAddress = const Value.absent(),
     this.gigDate = const Value.absent(),
+    this.loadInTime = const Value.absent(),
     this.callTime = const Value.absent(),
     this.setStartTime = const Value.absent(),
     this.setEndTime = const Value.absent(),
+    this.playDurationMinutes = const Value.absent(),
+    this.otherBands = const Value.absent(),
+    this.whatToBring = const Value.absent(),
     this.payAmount = const Value.absent(),
+    this.isPaid = const Value.absent(),
+    this.invoiceSentDate = const Value.absent(),
     this.status = const Value.absent(),
     this.notes = const Value.absent(),
     this.googleCalendarEventId = const Value.absent(),
@@ -1469,10 +1735,16 @@ class GigsCompanion extends UpdateCompanion<Gig> {
     required String venueName,
     this.venueAddress = const Value.absent(),
     required DateTime gigDate,
+    this.loadInTime = const Value.absent(),
     this.callTime = const Value.absent(),
     this.setStartTime = const Value.absent(),
     this.setEndTime = const Value.absent(),
+    this.playDurationMinutes = const Value.absent(),
+    this.otherBands = const Value.absent(),
+    this.whatToBring = const Value.absent(),
     this.payAmount = const Value.absent(),
+    this.isPaid = const Value.absent(),
+    this.invoiceSentDate = const Value.absent(),
     this.status = const Value.absent(),
     this.notes = const Value.absent(),
     this.googleCalendarEventId = const Value.absent(),
@@ -1489,10 +1761,16 @@ class GigsCompanion extends UpdateCompanion<Gig> {
     Expression<String>? venueName,
     Expression<String>? venueAddress,
     Expression<DateTime>? gigDate,
+    Expression<DateTime>? loadInTime,
     Expression<DateTime>? callTime,
     Expression<DateTime>? setStartTime,
     Expression<DateTime>? setEndTime,
+    Expression<int>? playDurationMinutes,
+    Expression<String>? otherBands,
+    Expression<String>? whatToBring,
     Expression<double>? payAmount,
+    Expression<bool>? isPaid,
+    Expression<DateTime>? invoiceSentDate,
     Expression<String>? status,
     Expression<String>? notes,
     Expression<String>? googleCalendarEventId,
@@ -1506,10 +1784,17 @@ class GigsCompanion extends UpdateCompanion<Gig> {
       if (venueName != null) 'venue_name': venueName,
       if (venueAddress != null) 'venue_address': venueAddress,
       if (gigDate != null) 'gig_date': gigDate,
+      if (loadInTime != null) 'load_in_time': loadInTime,
       if (callTime != null) 'call_time': callTime,
       if (setStartTime != null) 'set_start_time': setStartTime,
       if (setEndTime != null) 'set_end_time': setEndTime,
+      if (playDurationMinutes != null)
+        'play_duration_minutes': playDurationMinutes,
+      if (otherBands != null) 'other_bands': otherBands,
+      if (whatToBring != null) 'what_to_bring': whatToBring,
       if (payAmount != null) 'pay_amount': payAmount,
+      if (isPaid != null) 'is_paid': isPaid,
+      if (invoiceSentDate != null) 'invoice_sent_date': invoiceSentDate,
       if (status != null) 'status': status,
       if (notes != null) 'notes': notes,
       if (googleCalendarEventId != null)
@@ -1526,10 +1811,16 @@ class GigsCompanion extends UpdateCompanion<Gig> {
     Value<String>? venueName,
     Value<String?>? venueAddress,
     Value<DateTime>? gigDate,
+    Value<DateTime?>? loadInTime,
     Value<DateTime?>? callTime,
     Value<DateTime?>? setStartTime,
     Value<DateTime?>? setEndTime,
+    Value<int?>? playDurationMinutes,
+    Value<String?>? otherBands,
+    Value<String?>? whatToBring,
     Value<double>? payAmount,
+    Value<bool>? isPaid,
+    Value<DateTime?>? invoiceSentDate,
     Value<String>? status,
     Value<String?>? notes,
     Value<String?>? googleCalendarEventId,
@@ -1543,10 +1834,16 @@ class GigsCompanion extends UpdateCompanion<Gig> {
       venueName: venueName ?? this.venueName,
       venueAddress: venueAddress ?? this.venueAddress,
       gigDate: gigDate ?? this.gigDate,
+      loadInTime: loadInTime ?? this.loadInTime,
       callTime: callTime ?? this.callTime,
       setStartTime: setStartTime ?? this.setStartTime,
       setEndTime: setEndTime ?? this.setEndTime,
+      playDurationMinutes: playDurationMinutes ?? this.playDurationMinutes,
+      otherBands: otherBands ?? this.otherBands,
+      whatToBring: whatToBring ?? this.whatToBring,
       payAmount: payAmount ?? this.payAmount,
+      isPaid: isPaid ?? this.isPaid,
+      invoiceSentDate: invoiceSentDate ?? this.invoiceSentDate,
       status: status ?? this.status,
       notes: notes ?? this.notes,
       googleCalendarEventId:
@@ -1575,6 +1872,9 @@ class GigsCompanion extends UpdateCompanion<Gig> {
     if (gigDate.present) {
       map['gig_date'] = Variable<DateTime>(gigDate.value);
     }
+    if (loadInTime.present) {
+      map['load_in_time'] = Variable<DateTime>(loadInTime.value);
+    }
     if (callTime.present) {
       map['call_time'] = Variable<DateTime>(callTime.value);
     }
@@ -1584,8 +1884,23 @@ class GigsCompanion extends UpdateCompanion<Gig> {
     if (setEndTime.present) {
       map['set_end_time'] = Variable<DateTime>(setEndTime.value);
     }
+    if (playDurationMinutes.present) {
+      map['play_duration_minutes'] = Variable<int>(playDurationMinutes.value);
+    }
+    if (otherBands.present) {
+      map['other_bands'] = Variable<String>(otherBands.value);
+    }
+    if (whatToBring.present) {
+      map['what_to_bring'] = Variable<String>(whatToBring.value);
+    }
     if (payAmount.present) {
       map['pay_amount'] = Variable<double>(payAmount.value);
+    }
+    if (isPaid.present) {
+      map['is_paid'] = Variable<bool>(isPaid.value);
+    }
+    if (invoiceSentDate.present) {
+      map['invoice_sent_date'] = Variable<DateTime>(invoiceSentDate.value);
     }
     if (status.present) {
       map['status'] = Variable<String>(status.value);
@@ -1618,10 +1933,16 @@ class GigsCompanion extends UpdateCompanion<Gig> {
           ..write('venueName: $venueName, ')
           ..write('venueAddress: $venueAddress, ')
           ..write('gigDate: $gigDate, ')
+          ..write('loadInTime: $loadInTime, ')
           ..write('callTime: $callTime, ')
           ..write('setStartTime: $setStartTime, ')
           ..write('setEndTime: $setEndTime, ')
+          ..write('playDurationMinutes: $playDurationMinutes, ')
+          ..write('otherBands: $otherBands, ')
+          ..write('whatToBring: $whatToBring, ')
           ..write('payAmount: $payAmount, ')
+          ..write('isPaid: $isPaid, ')
+          ..write('invoiceSentDate: $invoiceSentDate, ')
           ..write('status: $status, ')
           ..write('notes: $notes, ')
           ..write('googleCalendarEventId: $googleCalendarEventId, ')
@@ -5610,10 +5931,16 @@ typedef $$GigsTableCreateCompanionBuilder =
       required String venueName,
       Value<String?> venueAddress,
       required DateTime gigDate,
+      Value<DateTime?> loadInTime,
       Value<DateTime?> callTime,
       Value<DateTime?> setStartTime,
       Value<DateTime?> setEndTime,
+      Value<int?> playDurationMinutes,
+      Value<String?> otherBands,
+      Value<String?> whatToBring,
       Value<double> payAmount,
+      Value<bool> isPaid,
+      Value<DateTime?> invoiceSentDate,
       Value<String> status,
       Value<String?> notes,
       Value<String?> googleCalendarEventId,
@@ -5628,10 +5955,16 @@ typedef $$GigsTableUpdateCompanionBuilder =
       Value<String> venueName,
       Value<String?> venueAddress,
       Value<DateTime> gigDate,
+      Value<DateTime?> loadInTime,
       Value<DateTime?> callTime,
       Value<DateTime?> setStartTime,
       Value<DateTime?> setEndTime,
+      Value<int?> playDurationMinutes,
+      Value<String?> otherBands,
+      Value<String?> whatToBring,
       Value<double> payAmount,
+      Value<bool> isPaid,
+      Value<DateTime?> invoiceSentDate,
       Value<String> status,
       Value<String?> notes,
       Value<String?> googleCalendarEventId,
@@ -5673,6 +6006,11 @@ class $$GigsTableFilterComposer extends Composer<_$AppDatabase, $GigsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<DateTime> get loadInTime => $composableBuilder(
+    column: $table.loadInTime,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<DateTime> get callTime => $composableBuilder(
     column: $table.callTime,
     builder: (column) => ColumnFilters(column),
@@ -5688,8 +6026,33 @@ class $$GigsTableFilterComposer extends Composer<_$AppDatabase, $GigsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get playDurationMinutes => $composableBuilder(
+    column: $table.playDurationMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get otherBands => $composableBuilder(
+    column: $table.otherBands,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get whatToBring => $composableBuilder(
+    column: $table.whatToBring,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<double> get payAmount => $composableBuilder(
     column: $table.payAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPaid => $composableBuilder(
+    column: $table.isPaid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get invoiceSentDate => $composableBuilder(
+    column: $table.invoiceSentDate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5752,6 +6115,11 @@ class $$GigsTableOrderingComposer extends Composer<_$AppDatabase, $GigsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get loadInTime => $composableBuilder(
+    column: $table.loadInTime,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get callTime => $composableBuilder(
     column: $table.callTime,
     builder: (column) => ColumnOrderings(column),
@@ -5767,8 +6135,33 @@ class $$GigsTableOrderingComposer extends Composer<_$AppDatabase, $GigsTable> {
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get playDurationMinutes => $composableBuilder(
+    column: $table.playDurationMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get otherBands => $composableBuilder(
+    column: $table.otherBands,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get whatToBring => $composableBuilder(
+    column: $table.whatToBring,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get payAmount => $composableBuilder(
     column: $table.payAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isPaid => $composableBuilder(
+    column: $table.isPaid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get invoiceSentDate => $composableBuilder(
+    column: $table.invoiceSentDate,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -5824,6 +6217,11 @@ class $$GigsTableAnnotationComposer
   GeneratedColumn<DateTime> get gigDate =>
       $composableBuilder(column: $table.gigDate, builder: (column) => column);
 
+  GeneratedColumn<DateTime> get loadInTime => $composableBuilder(
+    column: $table.loadInTime,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get callTime =>
       $composableBuilder(column: $table.callTime, builder: (column) => column);
 
@@ -5837,8 +6235,31 @@ class $$GigsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get playDurationMinutes => $composableBuilder(
+    column: $table.playDurationMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get otherBands => $composableBuilder(
+    column: $table.otherBands,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get whatToBring => $composableBuilder(
+    column: $table.whatToBring,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<double> get payAmount =>
       $composableBuilder(column: $table.payAmount, builder: (column) => column);
+
+  GeneratedColumn<bool> get isPaid =>
+      $composableBuilder(column: $table.isPaid, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get invoiceSentDate => $composableBuilder(
+    column: $table.invoiceSentDate,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
@@ -5893,10 +6314,16 @@ class $$GigsTableTableManager
                 Value<String> venueName = const Value.absent(),
                 Value<String?> venueAddress = const Value.absent(),
                 Value<DateTime> gigDate = const Value.absent(),
+                Value<DateTime?> loadInTime = const Value.absent(),
                 Value<DateTime?> callTime = const Value.absent(),
                 Value<DateTime?> setStartTime = const Value.absent(),
                 Value<DateTime?> setEndTime = const Value.absent(),
+                Value<int?> playDurationMinutes = const Value.absent(),
+                Value<String?> otherBands = const Value.absent(),
+                Value<String?> whatToBring = const Value.absent(),
                 Value<double> payAmount = const Value.absent(),
+                Value<bool> isPaid = const Value.absent(),
+                Value<DateTime?> invoiceSentDate = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<String?> googleCalendarEventId = const Value.absent(),
@@ -5909,10 +6336,16 @@ class $$GigsTableTableManager
                 venueName: venueName,
                 venueAddress: venueAddress,
                 gigDate: gigDate,
+                loadInTime: loadInTime,
                 callTime: callTime,
                 setStartTime: setStartTime,
                 setEndTime: setEndTime,
+                playDurationMinutes: playDurationMinutes,
+                otherBands: otherBands,
+                whatToBring: whatToBring,
                 payAmount: payAmount,
+                isPaid: isPaid,
+                invoiceSentDate: invoiceSentDate,
                 status: status,
                 notes: notes,
                 googleCalendarEventId: googleCalendarEventId,
@@ -5927,10 +6360,16 @@ class $$GigsTableTableManager
                 required String venueName,
                 Value<String?> venueAddress = const Value.absent(),
                 required DateTime gigDate,
+                Value<DateTime?> loadInTime = const Value.absent(),
                 Value<DateTime?> callTime = const Value.absent(),
                 Value<DateTime?> setStartTime = const Value.absent(),
                 Value<DateTime?> setEndTime = const Value.absent(),
+                Value<int?> playDurationMinutes = const Value.absent(),
+                Value<String?> otherBands = const Value.absent(),
+                Value<String?> whatToBring = const Value.absent(),
                 Value<double> payAmount = const Value.absent(),
+                Value<bool> isPaid = const Value.absent(),
+                Value<DateTime?> invoiceSentDate = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<String?> googleCalendarEventId = const Value.absent(),
@@ -5943,10 +6382,16 @@ class $$GigsTableTableManager
                 venueName: venueName,
                 venueAddress: venueAddress,
                 gigDate: gigDate,
+                loadInTime: loadInTime,
                 callTime: callTime,
                 setStartTime: setStartTime,
                 setEndTime: setEndTime,
+                playDurationMinutes: playDurationMinutes,
+                otherBands: otherBands,
+                whatToBring: whatToBring,
                 payAmount: payAmount,
+                isPaid: isPaid,
+                invoiceSentDate: invoiceSentDate,
                 status: status,
                 notes: notes,
                 googleCalendarEventId: googleCalendarEventId,

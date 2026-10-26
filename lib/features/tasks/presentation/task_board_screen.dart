@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
-import '../../auth_members/presentation/member_edit_dialog.dart';
 import 'task_edit_dialog.dart';
 
 class TaskBoardScreen extends ConsumerStatefulWidget {
@@ -16,9 +14,8 @@ class TaskBoardScreen extends ConsumerStatefulWidget {
 }
 
 class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
-  int _viewMode = 0; // 0: Tasks, 1: Band Members
   String _selectedStatus = 'all'; // all, todo, in_progress, done
-  String? _selectedMember; // null = all members
+  String? _selectedMember; // null = all
 
   @override
   Widget build(BuildContext context) {
@@ -27,11 +24,11 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_viewMode == 0 ? 'Band Tasks' : 'Band Roster'),
+        title: const Text('Band Tasks'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.sync),
-            tooltip: 'Reseed Moondyne Data',
+            icon: const Icon(Icons.sync, size: 20),
+            tooltip: 'Reseed Moondyne Tasks',
             onPressed: () async {
               final repo = ref.read(taskRepositoryProvider);
               await repo?.seedInitialTasks();
@@ -46,306 +43,134 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add, size: 20),
-        label: Text(
-          _viewMode == 0 ? 'Add Task' : 'Add Member',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
+        label: const Text('Add Task', style: TextStyle(fontWeight: FontWeight.bold)),
         onPressed: () {
-          if (_viewMode == 0) {
-            showDialog(
-              context: context,
-              builder: (_) => TaskEditDialog(
-                defaultStatus: _selectedStatus != 'all' ? _selectedStatus : 'todo',
-              ),
-            );
-          } else {
-            showDialog(
-              context: context,
-              builder: (_) => const MemberEditDialog(),
-            );
-          }
+          showDialog(
+            context: context,
+            builder: (_) => TaskEditDialog(
+              defaultStatus: _selectedStatus != 'all' ? _selectedStatus : 'todo',
+            ),
+          );
         },
       ),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Segmented Switcher: [ Band Tasks ] | [ Band Members ]
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+          // 1. Sleek Status & Filter Bar
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
             child: Row(
               children: [
-                Expanded(
-                  child: _buildTopTab('Tasks Tracker', 0),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildTopTab('Band Roster', 1),
-                ),
+                _buildStatusPill('All', 'all'),
+                const SizedBox(width: 6),
+                _buildStatusPill('To Do', 'todo'),
+                const SizedBox(width: 6),
+                _buildStatusPill('In Progress', 'in_progress'),
+                const SizedBox(width: 6),
+                _buildStatusPill('Done', 'done'),
               ],
             ),
           ),
 
-          if (_viewMode == 0) ...[
-            // Member Filter Chips
-            membersAsync.when(
-              data: (members) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                  child: Row(
-                    children: [
-                      _buildMemberFilterChip('All', _selectedMember == null, () {
-                        setState(() => _selectedMember = null);
-                      }),
-                      const SizedBox(width: 6),
-                      ...members.map((m) {
-                        final isSelected = _selectedMember == m.name;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: _buildMemberFilterChip(m.name, isSelected, () {
-                            setState(() => _selectedMember = isSelected ? null : m.name);
-                          }, avatarColor: Color(m.avatarColorValue)),
-                        );
-                      }),
-                    ],
-                  ),
-                );
-              },
-              loading: () => const SizedBox.shrink(),
-              error: (_, _) => const SizedBox.shrink(),
-            ),
+          // 2. Member Avatar Filter Row
+          membersAsync.when(
+            data: (members) {
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Row(
+                  children: [
+                    _buildMemberChip('Everyone', null, null),
+                    const SizedBox(width: 6),
+                    ...members.map((m) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: _buildMemberChip(m.name, m.name, Color(m.avatarColorValue)),
+                      );
+                    }),
+                  ],
+                ),
+              );
+            },
+            loading: () => const SizedBox.shrink(),
+            error: (_, _) => const SizedBox.shrink(),
+          ),
+          const SizedBox(height: 6),
 
-            // Status Filter Tabs
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
-                children: [
-                  _buildStatusTab('All', 'all'),
-                  const SizedBox(width: 6),
-                  _buildStatusTab('To Do', 'todo'),
-                  const SizedBox(width: 6),
-                  _buildStatusTab('In Progress', 'in_progress'),
-                  const SizedBox(width: 6),
-                  _buildStatusTab('Done', 'done'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 4),
+          // 3. Clean Task Cards List
+          Expanded(
+            child: tasksAsync.when(
+              data: (allTasks) {
+                final filtered = allTasks.where((t) {
+                  if (_selectedStatus != 'all' && t.status != _selectedStatus) return false;
+                  if (_selectedMember != null && t.assignedTo != _selectedMember) return false;
+                  return true;
+                }).toList();
 
-            // Tasks List
-            Expanded(
-              child: tasksAsync.when(
-                data: (allTasks) {
-                  final filtered = allTasks.where((t) {
-                    if (_selectedStatus != 'all' && t.status != _selectedStatus) return false;
-                    if (_selectedMember != null && t.assignedTo != _selectedMember) return false;
-                    return true;
-                  }).toList();
-
-                  if (filtered.isEmpty) {
-                    return Center(
+                if (filtered.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.checklist, size: 40, color: AppColors.textMuted),
+                          const Icon(Icons.check_circle_outline, size: 44, color: AppColors.textMuted),
                           const SizedBox(height: 12),
-                          const Text(
-                            'No tasks in this category.',
-                            style: TextStyle(color: AppColors.textSecondary, fontSize: 15),
+                          Text(
+                            _selectedStatus == 'done'
+                                ? 'No completed tasks yet.'
+                                : 'No tasks in this view.',
+                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 15, fontWeight: FontWeight.w600),
                           ),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: () async {
-                              final repo = ref.read(taskRepositoryProvider);
-                              await repo?.seedInitialTasks();
-                            },
-                            child: const Text('Load Initial Tasks'),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Tap + Add Task to create an assignment.',
+                            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                           ),
                         ],
                       ),
-                    );
-                  }
-
-                  return ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 90),
-                    itemCount: filtered.length,
-                    itemBuilder: (context, idx) {
-                      final task = filtered[idx];
-                      return _buildTaskCard(context, task);
-                    },
+                    ),
                   );
-                },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Error loading tasks: $e')),
-              ),
-            ),
-          ] else ...[
-            // Members Roster List
-            Expanded(
-              child: membersAsync.when(
-                data: (members) {
-                  if (members.isEmpty) {
-                    return const Center(
-                      child: Text('No band members found.', style: TextStyle(color: AppColors.textSecondary)),
-                    );
-                  }
+                }
 
-                  return ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
-                    itemCount: members.length,
-                    itemBuilder: (context, idx) {
-                      final member = members[idx];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () {
-                            showDialog(
-                              context: context,
-                              builder: (_) => MemberEditDialog(existingMember: member),
-                            );
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 20,
-                                  backgroundColor: Color(member.avatarColorValue),
-                                  child: Text(
-                                    member.name[0],
-                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        member.name,
-                                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        member.role,
-                                        style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w600),
-                                      ),
-                                      if (member.email != null && member.email!.isNotEmpty) ...[
-                                        const SizedBox(height: 2),
-                                        Text(member.email!, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                if (member.phone != null && member.phone!.isNotEmpty)
-                                  IconButton(
-                                    icon: const Icon(Icons.phone_outlined, size: 20, color: AppColors.primary),
-                                    tooltip: 'Call / SMS',
-                                    onPressed: () async {
-                                      final uri = Uri.parse('tel:${member.phone!}');
-                                      if (await canLaunchUrl(uri)) launchUrl(uri);
-                                    },
-                                  ),
-                                const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  );
-                },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(child: Text('Error: $e')),
-              ),
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                  itemCount: filtered.length,
+                  itemBuilder: (context, idx) {
+                    final task = filtered[idx];
+                    return _buildTaskCard(context, task);
+                  },
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('Error loading tasks: $e')),
             ),
-          ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildTopTab(String label, int index) {
-    final isSelected = _viewMode == index;
-    return InkWell(
-      onTap: () => setState(() => _viewMode = index),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withValues(alpha: 0.15) : AppColors.surface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? AppColors.primary : AppColors.textMuted,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            fontSize: 13,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMemberFilterChip(String label, bool isSelected, VoidCallback onTap, {Color? avatarColor}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.surfaceLight : AppColors.surface,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (avatarColor != null) ...[
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: avatarColor),
-              ),
-              const SizedBox(width: 6),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? AppColors.primary : AppColors.textSecondary,
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatusTab(String label, String status) {
-    final isSelected = _selectedStatus == status;
+  Widget _buildStatusPill(String label, String value) {
+    final isSelected = _selectedStatus == value;
     return Expanded(
       child: InkWell(
-        onTap: () => setState(() => _selectedStatus = status),
-        borderRadius: BorderRadius.circular(6),
+        onTap: () => setState(() => _selectedStatus = value),
+        borderRadius: BorderRadius.circular(8),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
             color: isSelected ? AppColors.primary.withValues(alpha: 0.15) : AppColors.surface,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
           ),
           alignment: Alignment.center,
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 11,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               color: isSelected ? AppColors.primary : AppColors.textMuted,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+              fontSize: 12,
             ),
           ),
         ),
@@ -353,12 +178,46 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     );
   }
 
+  Widget _buildMemberChip(String label, String? memberName, Color? color) {
+    final isSelected = _selectedMember == memberName;
+    return FilterChip(
+      selected: isSelected,
+      showCheckmark: false,
+      avatar: color != null
+          ? CircleAvatar(
+              radius: 8,
+              backgroundColor: color,
+              child: Text(label[0], style: const TextStyle(fontSize: 8, color: Colors.black87, fontWeight: FontWeight.bold)),
+            )
+          : null,
+      label: Text(label),
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+        color: isSelected ? AppColors.primary : AppColors.textSecondary,
+      ),
+      backgroundColor: AppColors.surface,
+      selectedColor: AppColors.primary.withValues(alpha: 0.15),
+      side: BorderSide(color: isSelected ? AppColors.primary : AppColors.border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      onSelected: (_) {
+        setState(() => _selectedMember = isSelected ? null : memberName);
+      },
+    );
+  }
+
   Widget _buildTaskCard(BuildContext context, Task task) {
     final isDone = task.status == 'done';
-    final isInProgress = task.status == 'in_progress';
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 6),
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: isDone ? AppColors.border.withValues(alpha: 0.5) : AppColors.border,
+          width: 1,
+        ),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () {
@@ -368,95 +227,101 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
           );
         },
         child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Status Checkbox / Action
-                  IconButton(
-                    iconSize: 22,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    icon: Icon(
-                      isDone
-                          ? Icons.check_circle
-                          : (isInProgress ? Icons.hourglass_top : Icons.radio_button_unchecked),
-                      color: isDone
-                          ? AppColors.success
-                          : (isInProgress ? AppColors.warning : AppColors.textMuted),
-                    ),
-                    onPressed: () async {
-                      String nextStatus = 'in_progress';
-                      if (task.status == 'in_progress') nextStatus = 'done';
-                      if (task.status == 'done') nextStatus = 'todo';
-
-                      final repo = ref.read(taskRepositoryProvider);
-                      await repo?.updateTaskStatus(task.id, nextStatus);
-                    },
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          task.title,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            decoration: isDone ? TextDecoration.lineThrough : null,
-                            color: isDone ? AppColors.textMuted : AppColors.textPrimary,
-                          ),
-                        ),
-                        if (task.description != null && task.description!.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            task.description!,
-                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
-                          ),
-                        ],
-                      ],
+              // 1-Tap Complete Checkbox Circle
+              GestureDetector(
+                onTap: () async {
+                  final repo = ref.read(taskRepositoryProvider);
+                  final newStatus = isDone ? 'todo' : 'done';
+                  await repo?.updateTaskStatus(task.id, newStatus);
+                },
+                child: Container(
+                  margin: const EdgeInsets.only(top: 2, right: 12),
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isDone ? AppColors.success : Colors.transparent,
+                    border: Border.all(
+                      color: isDone ? AppColors.success : AppColors.textMuted,
+                      width: 2,
                     ),
                   ),
-                  _buildPriorityBadge(task.priority),
-                ],
+                  child: isDone
+                      ? const Icon(Icons.check, size: 14, color: Color(0xFF0E1015))
+                      : null,
+                ),
               ),
-              const SizedBox(height: 8),
-              // Footer: Assigned member & Due date
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.person_outline, size: 12, color: AppColors.textMuted),
-                      const SizedBox(width: 4),
+
+              // Task Details
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      task.title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: isDone ? AppColors.textMuted : AppColors.textPrimary,
+                        decoration: isDone ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    if (task.description != null && task.description!.isNotEmpty) ...[
+                      const SizedBox(height: 3),
                       Text(
-                        task.assignedTo ?? 'Unassigned',
-                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w500),
+                        task.description!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: isDone ? AppColors.textMuted : AppColors.textSecondary,
+                        ),
                       ),
                     ],
-                  ),
-                  if (task.dueDate != null)
-                    Row(
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Icon(Icons.schedule, size: 12, color: AppColors.textMuted),
-                        const SizedBox(width: 4),
-                        Text(
-                          DateFormat('d MMM').format(task.dueDate!),
-                          style: TextStyle(
-                            color: !isDone && task.dueDate!.isBefore(DateTime.now())
-                                ? AppColors.error
-                                : AppColors.textMuted,
-                            fontSize: 11,
+                        // Assignee Pill
+                        if (task.assignedTo != null && task.assignedTo!.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceLight,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.person_outline, size: 11, color: AppColors.textMuted),
+                                const SizedBox(width: 4),
+                                Text(
+                                  task.assignedTo!,
+                                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+
+                        // Priority Badge
+                        _buildPriorityChip(task.priority),
+
+                        // Due Date Badge
+                        if (task.dueDate != null)
+                          _buildDueDateBadge(task.dueDate!, isDone),
                       ],
                     ),
-                ],
+                  ],
+                ),
               ),
+              const Icon(Icons.chevron_right, size: 16, color: AppColors.textMuted),
             ],
           ),
         ),
@@ -464,22 +329,68 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     );
   }
 
-  Widget _buildPriorityBadge(String priority) {
-    Color color = AppColors.info;
-    if (priority == 'urgent') color = AppColors.error;
-    if (priority == 'high') color = AppColors.warning;
-    if (priority == 'low') color = AppColors.textMuted;
+  Widget _buildPriorityChip(String priority) {
+    Color color;
+    String label = priority.toUpperCase();
+    switch (priority.toLowerCase()) {
+      case 'urgent':
+        color = AppColors.error;
+        break;
+      case 'high':
+        color = const Color(0xFFF97316);
+        break;
+      case 'medium':
+        color = const Color(0xFF60A5FA);
+        break;
+      default:
+        color = AppColors.textMuted;
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(4),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        priority.toUpperCase(),
-        style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.bold),
+        label,
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.3),
       ),
+    );
+  }
+
+  Widget _buildDueDateBadge(DateTime due, bool isDone) {
+    final now = DateTime.now();
+    final isOverdue = due.isBefore(DateTime(now.year, now.month, now.day)) && !isDone;
+    final diff = due.difference(DateTime(now.year, now.month, now.day)).inDays;
+
+    String text;
+    if (diff == 0) {
+      text = 'Today';
+    } else if (diff == 1) {
+      text = 'Tomorrow';
+    } else if (diff < 0) {
+      text = 'Overdue';
+    } else {
+      text = DateFormat('d MMM').format(due);
+    }
+
+    final color = isOverdue ? AppColors.error : AppColors.textMuted;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.calendar_today, size: 11, color: color),
+        const SizedBox(width: 3),
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 11,
+            color: color,
+            fontWeight: isOverdue ? FontWeight.bold : FontWeight.w500,
+          ),
+        ),
+      ],
     );
   }
 }

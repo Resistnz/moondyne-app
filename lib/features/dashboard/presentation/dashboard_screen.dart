@@ -247,7 +247,7 @@ class DashboardScreen extends ConsumerWidget {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: AppColors.primary.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(6),
@@ -258,25 +258,40 @@ class DashboardScreen extends ConsumerWidget {
                                       color: AppColors.primary,
                                       fontWeight: FontWeight.w800,
                                       fontSize: 11,
-                                      letterSpacing: 0.5,
+                                      letterSpacing: 0.6,
                                     ),
                                   ),
                                 ),
-                                if (nextGig.payAmount > 0)
-                                  Text(
-                                    '\$${nextGig.payAmount.toStringAsFixed(0)}',
-                                    style: const TextStyle(
-                                      color: AppColors.success,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
-                                    ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceLight,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: AppColors.border),
                                   ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.info_outline, size: 13, color: AppColors.primary),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Info',
+                                        style: TextStyle(
+                                          color: AppColors.primary,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      Icon(Icons.chevron_right, size: 14, color: AppColors.primary),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 12),
                             Text(
                               nextGig.title,
-                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 4),
                             Row(
@@ -285,25 +300,30 @@ class DashboardScreen extends ConsumerWidget {
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    nextGig.venueName,
+                                    nextGig.venueAddress != null && nextGig.venueAddress!.isNotEmpty
+                                        ? '${nextGig.venueName} • ${nextGig.venueAddress}'
+                                        : nextGig.venueName,
                                     style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 12),
-                            Row(
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
                               children: [
                                 _buildBriefTag(Icons.calendar_today, DateFormat('EEE, d MMM').format(nextGig.gigDate)),
-                                const SizedBox(width: 8),
-                                if (nextGig.callTime != null)
+                                if (nextGig.loadInTime != null)
+                                  _buildBriefTag(Icons.local_shipping_outlined, 'Load-in ${DateFormat("h:mm a").format(nextGig.loadInTime!)}')
+                                else if (nextGig.callTime != null)
                                   _buildBriefTag(Icons.access_time, 'Call ${DateFormat("h:mm a").format(nextGig.callTime!)}'),
-                                const Spacer(),
-                                const Text(
-                                  'Stage View',
-                                  style: TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.bold),
-                                ),
-                                const Icon(Icons.chevron_right, size: 16, color: AppColors.primary),
+                                if (nextGig.setStartTime != null)
+                                  _buildBriefTag(
+                                    Icons.play_circle_outline,
+                                    'Set ${DateFormat("h:mm a").format(nextGig.setStartTime!)}${nextGig.playDurationMinutes != null ? " (${nextGig.playDurationMinutes}m)" : ""}',
+                                  ),
                               ],
                             ),
                           ],
@@ -459,26 +479,43 @@ class DashboardScreen extends ConsumerWidget {
                                     const SizedBox(height: 2),
                                     Text(
                                       '\$${summary.currentBalance.toStringAsFixed(2)}',
-                                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
                                     ),
                                   ],
                                 ),
                               ),
-                              Container(width: 1, height: 32, color: AppColors.border),
-                              const SizedBox(width: 16),
+                              Container(width: 1, height: 28, color: AppColors.border),
+                              const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Pending Invoices', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                                    const Text('Owed to Band', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
                                     const SizedBox(height: 2),
                                     Text(
-                                      '\$${summary.pendingInvoicesTotal.toStringAsFixed(2)}',
-                                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.warning),
+                                      '\$${summary.owedToBandTotal.toStringAsFixed(0)}',
+                                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.warning),
                                     ),
                                   ],
                                 ),
                               ),
+                              if (summary.needToPayTotal > 0) ...[
+                                Container(width: 1, height: 28, color: AppColors.border),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('Need to Pay', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '\$${summary.needToPayTotal.toStringAsFixed(0)}',
+                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFF97316)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ],

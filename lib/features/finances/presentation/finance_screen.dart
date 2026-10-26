@@ -15,7 +15,7 @@ class FinanceScreen extends ConsumerStatefulWidget {
 }
 
 class _FinanceScreenState extends ConsumerState<FinanceScreen> {
-  int _selectedTab = 0; // 0: All, 1: Invoices
+  int _selectedTab = 0; // 0: All, 1: Owed to Band, 2: Need to Pay
 
   @override
   Widget build(BuildContext context) {
@@ -108,26 +108,59 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                             ),
                           ],
                         ),
-                        if (summary.pendingInvoicesCount > 0) ...[
+                        if (summary.owedToBandCount > 0) ...[
                           const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: AppColors.warning.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: AppColors.warning.withValues(alpha: 0.25)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.schedule, color: AppColors.warning, size: 16),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    '${summary.pendingInvoicesCount} invoice (${NumberFormat.simpleCurrency().format(summary.pendingInvoicesTotal)}) pending payment.',
-                                    style: const TextStyle(color: AppColors.warning, fontSize: 12, fontWeight: FontWeight.w600),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => setState(() => _selectedTab = 1),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: AppColors.warning.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: AppColors.warning.withValues(alpha: 0.25)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.schedule, color: AppColors.warning, size: 16),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Owed to Band: ${summary.owedToBandCount} gig invoice (${NumberFormat.simpleCurrency().format(summary.owedToBandTotal)}) awaiting payment.',
+                                      style: const TextStyle(color: AppColors.warning, fontSize: 12, fontWeight: FontWeight.w600),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                  const Icon(Icons.chevron_right, size: 16, color: AppColors.warning),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (summary.needToPayCount > 0) ...[
+                          const SizedBox(height: 8),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => setState(() => _selectedTab = 2),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF97316).withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFFF97316).withValues(alpha: 0.25)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.payment, color: Color(0xFFF97316), size: 16),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Need to Pay: ${summary.needToPayCount} bill (${NumberFormat.simpleCurrency().format(summary.needToPayTotal)}) outstanding.',
+                                      style: const TextStyle(color: Color(0xFFF97316), fontSize: 12, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                  const Icon(Icons.chevron_right, size: 16, color: Color(0xFFF97316)),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -141,15 +174,19 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             ),
             const SizedBox(height: 12),
 
-            // Tab Filters: All vs Invoices
+            // Tab Filters: All vs Owed to Band vs Need to Pay
             Row(
               children: [
                 Expanded(
                   child: _buildFilterTab('All Transactions', 0),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Expanded(
-                  child: _buildFilterTab('Invoices Tracker', 1),
+                  child: _buildFilterTab('Owed to Band', 1),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _buildFilterTab('Need to Pay', 2),
                 ),
               ],
             ),
@@ -159,11 +196,19 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             recordsAsync.when(
               data: (records) {
                 final filtered = records.where((r) {
-                  if (_selectedTab == 1) return r.type == 'invoice';
+                  if (_selectedTab == 1) {
+                    return r.type == 'invoice' && r.invoiceStatus != 'paid';
+                  } else if (_selectedTab == 2) {
+                    return (r.type == 'bill' && r.invoiceStatus != 'paid') || r.invoiceStatus == 'need_to_pay';
+                  }
                   return true;
                 }).toList();
 
                 if (filtered.isEmpty) {
+                  String emptyMsg = 'No transactions recorded yet.';
+                  if (_selectedTab == 1) emptyMsg = 'All gigs have been paid! No pending invoices.';
+                  if (_selectedTab == 2) emptyMsg = 'All caught up! No bills waiting to be paid.';
+
                   return Center(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 40),
@@ -172,7 +217,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           const Icon(Icons.receipt_long, size: 40, color: AppColors.textMuted),
                           const SizedBox(height: 10),
                           Text(
-                            _selectedTab == 1 ? 'No invoices found.' : 'No transactions recorded yet.',
+                            emptyMsg,
                             style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
                           ),
                           const SizedBox(height: 12),
@@ -256,7 +301,24 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   Widget _buildRecordCard(BuildContext context, Finance item) {
     final isIncome = item.type == 'income';
     final isInvoice = item.type == 'invoice';
-    final color = isIncome ? AppColors.success : (isInvoice ? AppColors.warning : AppColors.error);
+    final isBill = item.type == 'bill';
+    final isPaid = item.invoiceStatus == 'paid';
+
+    Color color;
+    IconData icon;
+    if (isIncome) {
+      color = AppColors.success;
+      icon = Icons.arrow_downward;
+    } else if (isInvoice) {
+      color = isPaid ? AppColors.success : AppColors.warning;
+      icon = Icons.receipt_long;
+    } else if (isBill) {
+      color = isPaid ? AppColors.textMuted : const Color(0xFFF97316);
+      icon = Icons.payment;
+    } else {
+      color = AppColors.error;
+      icon = Icons.arrow_upward;
+    }
 
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
@@ -280,11 +342,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                   CircleAvatar(
                     radius: 16,
                     backgroundColor: color.withValues(alpha: 0.15),
-                    child: Icon(
-                      isIncome ? Icons.arrow_downward : (isInvoice ? Icons.receipt : Icons.arrow_upward),
-                      color: color,
-                      size: 16,
-                    ),
+                    child: Icon(icon, color: color, size: 16),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -321,7 +379,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        '${isIncome ? "+" : (isInvoice ? "" : "-")}\$${item.amount.toStringAsFixed(2)}',
+                        '${isIncome || isInvoice ? "+" : "-"}\$${item.amount.toStringAsFixed(2)}',
                         style: TextStyle(
                           color: color,
                           fontWeight: FontWeight.w800,
@@ -334,36 +392,69 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                   ),
                 ],
               ),
-              if (isInvoice) ...[
+              if (isInvoice || isBill) ...[
                 const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Row(
                       children: [
-                        _buildInvoiceStatusChip(context, item),
+                        _buildStatusBadge(context, item),
                         if (item.invoiceNumber != null && item.invoiceNumber!.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Text(item.invoiceNumber!, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
                         ],
                       ],
                     ),
-                    if (item.invoiceUrl != null && item.invoiceUrl!.isNotEmpty)
-                      TextButton.icon(
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        icon: const Icon(Icons.open_in_new, size: 12),
-                        label: const Text('View PDF', style: TextStyle(fontSize: 11)),
-                        onPressed: () async {
-                          final uri = Uri.tryParse(item.invoiceUrl!);
-                          if (uri != null) {
-                            await launchUrl(uri, mode: LaunchMode.externalApplication);
-                          }
-                        },
-                      ),
+                    Row(
+                      children: [
+                        if (!isPaid)
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              foregroundColor: isInvoice ? AppColors.warning : const Color(0xFFF97316),
+                            ),
+                            icon: const Icon(Icons.check_circle_outline, size: 14),
+                            label: Text(
+                              isInvoice ? 'Mark as Paid' : 'Pay / Settle',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                            ),
+                            onPressed: () async {
+                              final repo = ref.read(financeRepositoryProvider);
+                              await repo?.markAsPaid(item.id);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(isInvoice ? 'Invoice marked as paid!' : 'Bill marked as paid!'),
+                                    backgroundColor: AppColors.success,
+                                    duration: const Duration(seconds: 2),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        if (item.invoiceUrl != null && item.invoiceUrl!.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            icon: const Icon(Icons.open_in_new, size: 12),
+                            label: const Text('View PDF', style: TextStyle(fontSize: 11)),
+                            onPressed: () async {
+                              final uri = Uri.tryParse(item.invoiceUrl!);
+                              if (uri != null) {
+                                await launchUrl(uri, mode: LaunchMode.externalApplication);
+                              }
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
                   ],
                 ),
               ],
@@ -381,39 +472,59 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     );
   }
 
-  Widget _buildInvoiceStatusChip(BuildContext context, Finance item) {
-    final status = item.invoiceStatus ?? 'pending';
-    final isPaid = status == 'paid';
+  Widget _buildStatusBadge(BuildContext context, Finance item) {
+    final isInvoice = item.type == 'invoice';
+    final isPaid = item.invoiceStatus == 'paid';
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: () async {
-        final newStatus = isPaid ? 'pending' : 'paid';
-        final repo = ref.read(financeRepositoryProvider);
-        await repo?.updateInvoiceStatus(item.id, newStatus);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: (isPaid ? AppColors.success : AppColors.warning).withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: (isPaid ? AppColors.success : AppColors.warning).withValues(alpha: 0.3)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(isPaid ? Icons.check : Icons.schedule, size: 11, color: isPaid ? AppColors.success : AppColors.warning),
-            const SizedBox(width: 4),
-            Text(
-              status.toUpperCase(),
-              style: TextStyle(
-                color: isPaid ? AppColors.success : AppColors.warning,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
+    String label;
+    Color badgeColor;
+    IconData badgeIcon;
+
+    if (isInvoice) {
+      if (isPaid) {
+        label = 'PAID (RECEIVED)';
+        badgeColor = AppColors.success;
+        badgeIcon = Icons.check_circle;
+      } else {
+        label = 'OWED TO BAND';
+        badgeColor = AppColors.warning;
+        badgeIcon = Icons.schedule;
+      }
+    } else {
+      // Bill / Payable
+      if (isPaid) {
+        label = 'PAID (SETTLED)';
+        badgeColor = AppColors.success;
+        badgeIcon = Icons.check_circle;
+      } else {
+        label = 'NEED TO PAY';
+        badgeColor = const Color(0xFFF97316);
+        badgeIcon = Icons.error_outline;
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: badgeColor.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: badgeColor.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(badgeIcon, size: 11, color: badgeColor),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: badgeColor,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.3,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

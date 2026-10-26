@@ -42,11 +42,12 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
 
   final List<String> _categories = [
     'Gig',
-    'Merchandise',
+    'Photography',
+    'Sound Tech',
     'Rehearsal',
-    'Gear',
     'Studio',
-    'Royalties',
+    'Merchandise',
+    'Gear',
     'Promo',
     'Other',
   ];
@@ -68,7 +69,7 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
     _type = f?.type ?? widget.initialType ?? 'income';
     _category = f?.category ?? widget.initialCategory ?? 'Gig';
     _date = f?.date ?? DateTime.now();
-    _invoiceStatus = f?.invoiceStatus ?? 'pending';
+    _invoiceStatus = f?.invoiceStatus ?? (_type == 'bill' ? 'need_to_pay' : 'pending');
   }
 
   @override
@@ -111,20 +112,36 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                // Type Selector: Income, Expense, Invoice
-                Row(
+                // Type Selector: 4 types
+                Column(
                   children: [
-                    _buildTypeOption('Income', 'income', AppColors.success),
-                    const SizedBox(width: 8),
-                    _buildTypeOption('Expense', 'expense', AppColors.error),
-                    const SizedBox(width: 8),
-                    _buildTypeOption('Invoice', 'invoice', AppColors.warning),
+                    Row(
+                      children: [
+                        _buildTypeOption('Income (Received)', 'income', AppColors.success),
+                        const SizedBox(width: 8),
+                        _buildTypeOption('Expense (Paid)', 'expense', AppColors.error),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _buildTypeOption('Gig Invoice (Owed)', 'invoice', AppColors.warning),
+                        const SizedBox(width: 8),
+                        _buildTypeOption('Need to Pay (Bill)', 'bill', const Color(0xFFF97316)),
+                      ],
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _titleController,
-                  decoration: const InputDecoration(labelText: 'Description / Title *'),
+                  decoration: InputDecoration(
+                    labelText: _type == 'invoice'
+                        ? 'Invoice Title (e.g. Indi Bar Performance)'
+                        : (_type == 'bill'
+                            ? 'Bill Title (e.g. Liam Photography / Sound Tech)'
+                            : 'Description / Title *'),
+                  ),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter a title' : null,
                 ),
                 const SizedBox(height: 12),
@@ -144,7 +161,7 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        initialValue: _category,
+                        initialValue: _categories.contains(_category) ? _category : 'Other',
                         decoration: const InputDecoration(labelText: 'Category'),
                         items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                         onChanged: (val) {
@@ -174,27 +191,36 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                     child: Text(DateFormat('d MMMM yyyy').format(_date)),
                   ),
                 ),
-                // If Invoice: Invoice Number, Status, Cloud Link
-                if (_type == 'invoice') ...[
+                // If Invoice or Bill: Invoice Number, Status, Cloud Link
+                if (_type == 'invoice' || _type == 'bill') ...[
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
                         child: TextFormField(
                           controller: _invoiceNumController,
-                          decoration: const InputDecoration(labelText: 'Invoice # (e.g. MD-2026-05)'),
+                          decoration: InputDecoration(
+                            labelText: _type == 'invoice' ? 'Invoice # (e.g. MD-2026-05)' : 'Bill / Ref # (e.g. PH-882)',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          initialValue: _invoiceStatus,
+                          initialValue: _type == 'bill'
+                              ? (_invoiceStatus == 'paid' ? 'paid' : 'need_to_pay')
+                              : (_invoiceStatus == 'paid' ? 'paid' : 'pending'),
                           decoration: const InputDecoration(labelText: 'Status'),
-                          items: const [
-                            DropdownMenuItem(value: 'pending', child: Text('Pending')),
-                            DropdownMenuItem(value: 'paid', child: Text('Paid')),
-                            DropdownMenuItem(value: 'overdue', child: Text('Overdue')),
-                          ],
+                          items: _type == 'bill'
+                              ? const [
+                                  DropdownMenuItem(value: 'need_to_pay', child: Text('Need to Pay')),
+                                  DropdownMenuItem(value: 'paid', child: Text('Paid')),
+                                ]
+                              : const [
+                                  DropdownMenuItem(value: 'pending', child: Text('Pending (Owed)')),
+                                  DropdownMenuItem(value: 'paid', child: Text('Paid (Received)')),
+                                  DropdownMenuItem(value: 'overdue', child: Text('Overdue')),
+                                ],
                           onChanged: (val) {
                             if (val != null) setState(() => _invoiceStatus = val);
                           },
@@ -206,7 +232,7 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                   TextFormField(
                     controller: _invoiceUrlController,
                     decoration: const InputDecoration(
-                      labelText: 'Invoice Cloud Link (Google Drive / PDF)',
+                      labelText: 'Invoice / PDF Cloud Link (Optional)',
                       hintText: 'https://drive.google.com/...',
                     ),
                   ),
@@ -268,7 +294,7 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                                 category: Value(_category),
                                 date: Value(_date),
                                 invoiceNumber: Value(_invoiceNumController.text.trim()),
-                                invoiceStatus: Value(_type == 'invoice' ? _invoiceStatus : null),
+                                invoiceStatus: Value((_type == 'invoice' || _type == 'bill') ? _invoiceStatus : null),
                                 invoiceUrl: Value(_invoiceUrlController.text.trim()),
                                 notes: Value(_notesController.text.trim()),
                               ),
@@ -282,7 +308,7 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                               date: _date,
                               gigId: widget.initialGigId,
                               invoiceNumber: _invoiceNumController.text.trim(),
-                              invoiceStatus: _type == 'invoice' ? _invoiceStatus : null,
+                              invoiceStatus: (_type == 'invoice' || _type == 'bill') ? _invoiceStatus : null,
                               invoiceUrl: _invoiceUrlController.text.trim(),
                               notes: _notesController.text.trim(),
                               recordedBy: activeMember,
