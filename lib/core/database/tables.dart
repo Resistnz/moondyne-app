@@ -136,3 +136,24 @@ class SyncQueue extends Table {
   TextColumn get payloadJson => text()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
+
+class GigPhotos extends Table {
+  TextColumn get id => text()();
+  TextColumn get gigId => text().nullable()();
+  TextColumn get venue => text().nullable()();
+  DateTimeColumn get gigDate => dateTime().nullable()();
+  TextColumn get fileName => text()();
+  TextColumn get originalName => text().nullable()();
+  IntColumn get fileSize => integer().withDefault(const Constant(0))();
+  TextColumn get mimeType => text().withDefault(const Constant('image/jpeg'))();
+  TextColumn get uploadedBy => text().withDefault(const Constant('Band Member'))();
+  DateTimeColumn get uploadedAt => dateTime().withDefault(currentDateAndTime)();
+  TextColumn get tags => text().nullable()();
+  TextColumn get immichAssetId => text().nullable()();
+  TextColumn get localFilePath => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  TextColumn get syncStatus => text().withDefault(const Constant('synced'))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

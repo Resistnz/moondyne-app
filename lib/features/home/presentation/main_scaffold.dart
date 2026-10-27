@@ -6,6 +6,7 @@ import '../../dashboard/presentation/dashboard_screen.dart';
 import '../../emails/presentation/email_inbox_screen.dart';
 import '../../finances/presentation/finance_screen.dart';
 import '../../gigs/presentation/gig_list_screen.dart';
+import '../../photos/presentation/photo_gallery_screen.dart';
 import '../../setlist_ocr/presentation/setlist_scanner_screen.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../../songs/presentation/song_list_screen.dart';
@@ -180,6 +181,18 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (_) => const EmailInboxScreen()),
+                  );
+                },
+              ),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.photo_library_outlined, color: AppColors.primary, size: 20),
+                title: const Text('Photo Vault', style: TextStyle(fontSize: 14)),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PhotoGalleryScreen()),
                   );
                 },
               ),

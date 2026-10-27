@@ -4,6 +4,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
+import multer from 'multer';
 
 const app = express();
 const server = http.createServer(app);
@@ -13,15 +14,95 @@ const PORT = process.env.PORT || 3001;
 const BAND_AUTH_TOKEN = process.env.BAND_AUTH_TOKEN || 'moondyne2026';
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'sync_store.json');
+const IMMICH_CONFIG_FILE = path.join(DATA_DIR, 'immich_config.json');
+const PHOTOS_DIR = path.join(DATA_DIR, 'photos');
+
+if (!fs.existsSync(PHOTOS_DIR)) {
+  fs.mkdirSync(PHOTOS_DIR, { recursive: true });
+}
 
 app.use(cors());
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+
+// Disk storage for high-resolution band photos
+const photoStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, PHOTOS_DIR);
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname) || '.jpg';
+    const cleanExt = ext.startsWith('.') ? ext : `.${ext}`;
+    const uniqueSuffix = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    cb(null, `photo_${uniqueSuffix}${cleanExt}`);
+  },
+});
+
+const upload = multer({
+  storage: photoStorage,
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB per photo for uncompressed social/stage shots
+});
+
+// Immich Configuration
+interface ImmichConfig {
+  immichUrl: string;
+  apiKey: string;
+}
+
+let immichConfig: ImmichConfig = {
+  immichUrl: process.env.IMMICH_URL || 'http://152.67.103.169:2283',
+  apiKey: process.env.IMMICH_API_KEY || '',
+};
+
+function loadImmichConfig() {
+  try {
+    if (fs.existsSync(IMMICH_CONFIG_FILE)) {
+      const raw = fs.readFileSync(IMMICH_CONFIG_FILE, 'utf-8');
+      const parsed = JSON.parse(raw);
+      immichConfig = { ...immichConfig, ...parsed };
+      console.log(
+        `[Moondyne Sync Server] Immich config loaded: Target ${immichConfig.immichUrl}, KeyConfigured: ${Boolean(immichConfig.apiKey)}`
+      );
+    }
+  } catch (err) {
+    console.error('[Moondyne Sync Server] Error loading Immich config:', err);
+  }
+}
+
+function saveImmichConfig() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(IMMICH_CONFIG_FILE, JSON.stringify(immichConfig, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('[Moondyne Sync Server] Error saving Immich config:', err);
+  }
+}
+
+loadImmichConfig();
 
 // In-memory delta sync store with disk persistence
 interface Tombstone {
   id: string;
   table: string;
   deletedAt: string;
+}
+
+interface BandPhoto {
+  id: string;
+  gigId?: string | null;
+  venue?: string | null;
+  gigDate?: string | null;
+  fileName: string;
+  originalName: string;
+  fileSize: number;
+  mimeType: string;
+  uploadedBy: string;
+  uploadedAt: string;
+  tags: string[];
+  immichAssetId?: string | null;
+  serverUpdatedAt: string;
 }
 
 interface SyncStore {
@@ -31,6 +112,7 @@ interface SyncStore {
   finances: Map<string, any>;
   setlists: Map<string, any>;
   members: Map<string, any>;
+  photos: Map<string, BandPhoto>;
   tombstones: Map<string, Tombstone>;
 }
 
@@ -41,6 +123,7 @@ const store: SyncStore = {
   finances: new Map(),
   setlists: new Map(),
   members: new Map(),
+  photos: new Map(),
   tombstones: new Map(),
 };
 
@@ -56,6 +139,7 @@ function saveStore() {
       finances: Array.from(store.finances.entries()),
       setlists: Array.from(store.setlists.entries()),
       members: Array.from(store.members.entries()),
+      photos: Array.from(store.photos.entries()),
       tombstones: Array.from(store.tombstones.entries()),
     };
     fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2), 'utf-8');
@@ -75,9 +159,10 @@ function loadStore() {
       if (parsed.finances) store.finances = new Map(parsed.finances);
       if (parsed.setlists) store.setlists = new Map(parsed.setlists);
       if (parsed.members) store.members = new Map(parsed.members);
+      if (parsed.photos) store.photos = new Map(parsed.photos);
       if (parsed.tombstones) store.tombstones = new Map(parsed.tombstones);
       console.log(
-        `[Moondyne Sync Server] Loaded persisted data: ${store.songs.size} songs, ${store.gigs.size} gigs, ${store.finances.size} finances, ${store.tasks.size} tasks, ${store.setlists.size} setlists, ${store.members.size} members, ${store.tombstones.size} tombstones`
+        `[Moondyne Sync Server] Loaded persisted data: ${store.songs.size} songs, ${store.gigs.size} gigs, ${store.finances.size} finances, ${store.tasks.size} tasks, ${store.setlists.size} setlists, ${store.members.size} members, ${store.photos.size} photos, ${store.tombstones.size} tombstones`
       );
     }
   } catch (err) {
@@ -121,6 +206,18 @@ function deleteRecord(table: string, id: string, deletedAt: string) {
   else if (table === 'finances') store.finances.delete(id);
   else if (table === 'setlists') store.setlists.delete(id);
   else if (table === 'members') store.members.delete(id);
+  else if (table === 'photos') {
+    const photo = store.photos.get(id);
+    if (photo && photo.fileName) {
+      const pPath = path.join(PHOTOS_DIR, photo.fileName);
+      if (fs.existsSync(pPath)) {
+        try {
+          fs.unlinkSync(pPath);
+        } catch (_) {}
+      }
+    }
+    store.photos.delete(id);
+  }
 
   store.tombstones.set(`${table}_${id}`, { id, table, deletedAt });
 }
@@ -154,6 +251,65 @@ function authMiddleware(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+// Forward photo to Immich server if configured
+async function forwardToImmich(
+  filePath: string,
+  originalName: string,
+  mimeType: string,
+  tags: string[] = []
+): Promise<string | null> {
+  if (!immichConfig.apiKey) {
+    return null;
+  }
+  try {
+    const fileBuffer = fs.readFileSync(filePath);
+    const form = new FormData();
+    form.append('assetData', new Blob([fileBuffer], { type: mimeType }), originalName);
+    form.append('deviceAssetId', `moondyne-${path.basename(filePath)}`);
+    form.append('deviceId', 'moondyne-bandhq-server');
+    form.append('fileCreatedAt', new Date().toISOString());
+    form.append('fileModifiedAt', new Date().toISOString());
+
+    const immichEndpoint = `${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets`;
+    const res = await fetch(immichEndpoint, {
+      method: 'POST',
+      headers: {
+        'x-api-key': immichConfig.apiKey,
+      },
+      body: form,
+    });
+
+    if (res.ok) {
+      const data: any = await res.json();
+      const assetId = data.id;
+      console.log(`[Moondyne Sync Server] Uploaded asset to Immich: ${assetId}`);
+
+      if (assetId && tags.length > 0) {
+        try {
+          await fetch(`${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets/${assetId}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-api-key': immichConfig.apiKey,
+            },
+            body: JSON.stringify({
+              description: tags.join(' '),
+            }),
+          });
+        } catch (_) {}
+      }
+      return assetId;
+    } else {
+      const errText = await res.text();
+      console.warn(`[Moondyne Sync Server] Immich upload returned ${res.status}: ${errText}`);
+      return null;
+    }
+  } catch (err) {
+    console.error('[Moondyne Sync Server] Error forwarding photo to Immich:', err);
+    return null;
+  }
+}
+
 // Health Check
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({
@@ -167,13 +323,18 @@ app.get('/api/health', (req: Request, res: Response) => {
       finances: store.finances.size,
       setlists: store.setlists.size,
       members: store.members.size,
+      photos: store.photos.size,
       tombstones: store.tombstones.size,
+    },
+    immich: {
+      url: immichConfig.immichUrl,
+      hasApiKey: Boolean(immichConfig.apiKey),
     },
     timestamp: new Date().toISOString(),
   });
 });
 
-// Google Cloud Pub/Sub Webhook: Fires immediately upon incoming email to band Gmail
+// Gmail Pub/Sub Webhook
 app.post('/api/webhooks/gmail', (req: Request, res: Response) => {
   try {
     const pubsubMessage = req.body?.message;
@@ -185,7 +346,6 @@ app.post('/api/webhooks/gmail', (req: Request, res: Response) => {
 
     console.log('[Moondyne Sync Server] Incoming Gmail Pub/Sub Notification:', decoded);
 
-    // Broadcast instant sync signal to all band members' phones via WebSocket
     broadcast({
       event: 'INCOMING_EMAIL_SYNC',
       data: decoded,
@@ -208,18 +368,20 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
     finances,
     setlists,
     members,
+    photos,
     deletedTasks,
     deletedGigs,
     deletedSongs,
     deletedFinances,
     deletedSetlists,
     deletedMembers,
+    deletedPhotos,
     deletions,
   } = req.body;
   const nowIso = new Date().toISOString();
   let updatedCount = 0;
 
-  // 1. Process deletions FIRST so tombstones are active before upserts are evaluated
+  // 1. Process deletions FIRST
   if (Array.isArray(deletedTasks)) {
     for (const id of deletedTasks) {
       deleteRecord('tasks', id, nowIso);
@@ -256,6 +418,12 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
       updatedCount++;
     }
   }
+  if (Array.isArray(deletedPhotos)) {
+    for (const id of deletedPhotos) {
+      deleteRecord('photos', id, nowIso);
+      updatedCount++;
+    }
+  }
   if (Array.isArray(deletions)) {
     for (const d of deletions) {
       if (d && d.table && d.id) {
@@ -265,7 +433,7 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
     }
   }
 
-  // 2. Process upserts (only if not tombstoned)
+  // 2. Process upserts
   if (Array.isArray(tasks)) {
     for (const t of tasks) {
       if (t.id && !isTombstoned('tasks', t.id, t.updatedAt)) {
@@ -320,7 +488,15 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
     }
   }
 
-  // 3. Immediately broadcast delta alert to all connected band members' phones via WebSocket
+  if (Array.isArray(photos)) {
+    for (const p of photos) {
+      if (p.id && !isTombstoned('photos', p.id, p.updatedAt)) {
+        store.photos.set(p.id, { ...p, serverUpdatedAt: nowIso });
+        updatedCount++;
+      }
+    }
+  }
+
   broadcast({
     event: 'DELTA_UPDATE',
     updatedCount,
@@ -363,7 +539,6 @@ app.get('/api/sync/pull', authMiddleware, (req: Request, res: Response) => {
     });
   }
 
-  // If sinceDate === 0 (initial/fresh sync), return all tombstones so client purges any stale records
   const tombstonesSince = Array.from(store.tombstones.values()).filter((t) => {
     if (sinceDate === 0) return true;
     return new Date(t.deletedAt).getTime() > sinceDate;
@@ -376,6 +551,7 @@ app.get('/api/sync/pull', authMiddleware, (req: Request, res: Response) => {
     finances: filterRecent(store.finances),
     setlists: filterRecent(store.setlists),
     members: filterRecent(store.members),
+    photos: filterRecent(store.photos),
     deleted: {
       tasks: tombstonesSince.filter((t) => t.table === 'tasks').map((t) => t.id),
       gigs: tombstonesSince.filter((t) => t.table === 'gigs').map((t) => t.id),
@@ -383,12 +559,313 @@ app.get('/api/sync/pull', authMiddleware, (req: Request, res: Response) => {
       finances: tombstonesSince.filter((t) => t.table === 'finances').map((t) => t.id),
       setlists: tombstonesSince.filter((t) => t.table === 'setlists').map((t) => t.id),
       members: tombstonesSince.filter((t) => t.table === 'members').map((t) => t.id),
+      photos: tombstonesSince.filter((t) => t.table === 'photos').map((t) => t.id),
     },
     timestamp: new Date().toISOString(),
   });
 });
 
-// WebSocket Connection handling with keep-alive heartbeats
+// ==================== PHOTO MANAGEMENT ENDPOINTS ====================
+
+// Multi-file photo upload with automatic gig tagging and Immich background sync
+app.post('/api/photos/upload', authMiddleware, upload.array('photos', 30), async (req: Request, res: Response) => {
+  try {
+    const files = req.files as Express.Multer.File[];
+    if (!files || files.length === 0) {
+      return res.status(400).json({ error: 'No photos provided' });
+    }
+
+    const gigId = (req.body.gigId as string) || '';
+    const venue = (req.body.venue as string) || '';
+    const gigDate = (req.body.gigDate as string) || '';
+    const uploadedBy = (req.body.uploadedBy as string) || 'Moondyne Member';
+    const rawTags = req.body.tags;
+
+    let parsedTags: string[] = [];
+    if (Array.isArray(rawTags)) {
+      parsedTags = rawTags;
+    } else if (typeof rawTags === 'string') {
+      try {
+        parsedTags = JSON.parse(rawTags);
+      } catch (_) {
+        parsedTags = rawTags.split(',').map((s) => s.trim()).filter(Boolean);
+      }
+    }
+
+    if (gigId && !parsedTags.some((t) => t.startsWith('#gig:'))) {
+      parsedTags.push(`#gig:${gigId}`);
+    }
+    if (venue && !parsedTags.some((t) => t.startsWith('#venue:'))) {
+      parsedTags.push(`#venue:${venue}`);
+    }
+    if (uploadedBy && !parsedTags.some((t) => t.startsWith('#by:'))) {
+      parsedTags.push(`#by:${uploadedBy}`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const createdPhotos: BandPhoto[] = [];
+
+    for (const file of files) {
+      const photoId = `photo_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
+      let immichAssetId: string | null = null;
+      try {
+        immichAssetId = await forwardToImmich(file.path, file.originalname, file.mimetype, parsedTags);
+      } catch (err) {
+        console.error('[Moondyne Sync Server] Immich sync error:', err);
+      }
+
+      const photoRecord: BandPhoto = {
+        id: photoId,
+        gigId: gigId || null,
+        venue: venue || null,
+        gigDate: gigDate || null,
+        fileName: file.filename,
+        originalName: file.originalname,
+        fileSize: file.size,
+        mimeType: file.mimetype,
+        uploadedBy,
+        uploadedAt: nowIso,
+        tags: parsedTags,
+        immichAssetId: immichAssetId || null,
+        serverUpdatedAt: nowIso,
+      };
+
+      store.photos.set(photoId, photoRecord);
+      createdPhotos.push(photoRecord);
+    }
+
+    saveStore();
+
+    // Broadcast instant update to all connected band members
+    broadcast({
+      event: 'PHOTO_UPDATE',
+      action: 'UPLOAD',
+      gigId,
+      photos: createdPhotos,
+      timestamp: nowIso,
+    });
+
+    res.json({
+      success: true,
+      count: createdPhotos.length,
+      photos: createdPhotos,
+    });
+  } catch (err) {
+    console.error('[Moondyne Sync Server] Upload error:', err);
+    res.status(500).json({ error: 'Failed to upload photos', details: String(err) });
+  }
+});
+
+// Photo feed with searchable tags, gig filtering, and venue search
+app.get('/api/photos/feed', authMiddleware, (req: Request, res: Response) => {
+  const { gigId, venue, search, tag } = req.query as {
+    gigId?: string;
+    venue?: string;
+    search?: string;
+    tag?: string;
+  };
+
+  let list = Array.from(store.photos.values()).filter((p) => !isTombstoned('photos', p.id, p.serverUpdatedAt));
+
+  if (gigId) {
+    list = list.filter((p) => p.gigId === gigId);
+  }
+  if (venue) {
+    const vLower = venue.toLowerCase();
+    list = list.filter((p) => p.venue && p.venue.toLowerCase().includes(vLower));
+  }
+  if (tag) {
+    list = list.filter((p) => Array.isArray(p.tags) && p.tags.includes(tag));
+  }
+  if (search) {
+    const q = search.toLowerCase();
+    list = list.filter((p) => {
+      return (
+        (p.venue && p.venue.toLowerCase().includes(q)) ||
+        (p.uploadedBy && p.uploadedBy.toLowerCase().includes(q)) ||
+        (p.originalName && p.originalName.toLowerCase().includes(q)) ||
+        (Array.isArray(p.tags) && p.tags.some((t: string) => t.toLowerCase().includes(q)))
+      );
+    });
+  }
+
+  // Sort by newest uploads first
+  list.sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
+
+  res.json({
+    success: true,
+    total: list.length,
+    photos: list,
+  });
+});
+
+// Get photo thumbnail (streamed with cache header)
+app.get('/api/photos/asset/:id/thumbnail', authMiddleware, async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const photo = store.photos.get(id);
+  if (!photo) {
+    return res.status(404).json({ error: 'Photo not found' });
+  }
+
+  // If local file exists, serve it directly with caching
+  const localPath = path.join(PHOTOS_DIR, photo.fileName);
+  if (fs.existsSync(localPath)) {
+    res.setHeader('Content-Type', photo.mimeType || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=604800'); // Cache for 7 days
+    return fs.createReadStream(localPath).pipe(res);
+  }
+
+  // If not local but has Immich asset ID, stream from Immich
+  if (photo.immichAssetId && immichConfig.apiKey) {
+    try {
+      const immichThumbnailUrl = `${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets/${photo.immichAssetId}/thumbnail?size=thumbnail`;
+      const immichRes = await fetch(immichThumbnailUrl, {
+        headers: { 'x-api-key': immichConfig.apiKey },
+      });
+      if (immichRes.ok && immichRes.body) {
+        res.setHeader('Content-Type', immichRes.headers.get('content-type') || 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=604800');
+        const arrayBuffer = await immichRes.arrayBuffer();
+        return res.send(Buffer.from(arrayBuffer));
+      }
+    } catch (err) {
+      console.error('[Moondyne Sync Server] Immich thumbnail proxy error:', err);
+    }
+  }
+
+  res.status(404).json({ error: 'Image file not found on server' });
+});
+
+// Get full-resolution original for crisp social media posting and downloads
+app.get('/api/photos/asset/:id/original', authMiddleware, async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const photo = store.photos.get(id);
+  if (!photo) {
+    return res.status(404).json({ error: 'Photo not found' });
+  }
+
+  const localPath = path.join(PHOTOS_DIR, photo.fileName);
+  if (fs.existsSync(localPath)) {
+    res.setHeader('Content-Type', photo.mimeType || 'image/jpeg');
+    res.setHeader('Content-Disposition', `inline; filename="${photo.originalName || photo.fileName}"`);
+    return fs.createReadStream(localPath).pipe(res);
+  }
+
+  if (photo.immichAssetId && immichConfig.apiKey) {
+    try {
+      const immichOriginalUrl = `${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets/${photo.immichAssetId}/original`;
+      const immichRes = await fetch(immichOriginalUrl, {
+        headers: { 'x-api-key': immichConfig.apiKey },
+      });
+      if (immichRes.ok && immichRes.body) {
+        res.setHeader('Content-Type', immichRes.headers.get('content-type') || photo.mimeType || 'image/jpeg');
+        res.setHeader('Content-Disposition', `attachment; filename="${photo.originalName || photo.fileName}"`);
+        const arrayBuffer = await immichRes.arrayBuffer();
+        return res.send(Buffer.from(arrayBuffer));
+      }
+    } catch (err) {
+      console.error('[Moondyne Sync Server] Immich original proxy error:', err);
+    }
+  }
+
+  res.status(404).json({ error: 'Original image file not found' });
+});
+
+// Delete photo
+app.delete('/api/photos/asset/:id', authMiddleware, async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const photo = store.photos.get(id);
+  const nowIso = new Date().toISOString();
+
+  if (photo && photo.immichAssetId && immichConfig.apiKey) {
+    try {
+      await fetch(`${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': immichConfig.apiKey,
+        },
+        body: JSON.stringify({ ids: [photo.immichAssetId] }),
+      });
+    } catch (_) {}
+  }
+
+  deleteRecord('photos', id, nowIso);
+  saveStore();
+
+  broadcast({
+    event: 'DELTA_UPDATE',
+    deletedTable: 'photos',
+    deletedId: id,
+    timestamp: nowIso,
+  });
+
+  res.json({ success: true, id });
+});
+
+// Immich Configuration Endpoint: View and configure connection & API key
+app.get('/api/photos/config', authMiddleware, async (req: Request, res: Response) => {
+  let connectionStatus = 'disconnected';
+  let serverVersion = null;
+
+  try {
+    const vRes = await fetch(`${immichConfig.immichUrl.replace(/\/+$/, '')}/api/server/version`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (vRes.ok) {
+      connectionStatus = 'connected';
+      serverVersion = await vRes.json();
+    }
+  } catch (_) {
+    connectionStatus = 'unreachable';
+  }
+
+  res.json({
+    immichUrl: immichConfig.immichUrl,
+    hasApiKey: Boolean(immichConfig.apiKey),
+    connectionStatus,
+    serverVersion,
+    totalPhotos: store.photos.size,
+  });
+});
+
+app.post('/api/photos/config', authMiddleware, async (req: Request, res: Response) => {
+  const { immichUrl, apiKey } = req.body;
+  if (immichUrl) {
+    immichConfig.immichUrl = immichUrl.trim();
+  }
+  if (typeof apiKey === 'string') {
+    immichConfig.apiKey = apiKey.trim();
+  }
+  saveImmichConfig();
+
+  // Test connection
+  let connectionStatus = 'unknown';
+  let serverVersion = null;
+  try {
+    const vRes = await fetch(`${immichConfig.immichUrl.replace(/\/+$/, '')}/api/server/version`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (vRes.ok) {
+      connectionStatus = 'connected';
+      serverVersion = await vRes.json();
+    }
+  } catch (_) {
+    connectionStatus = 'unreachable';
+  }
+
+  res.json({
+    success: true,
+    immichUrl: immichConfig.immichUrl,
+    hasApiKey: Boolean(immichConfig.apiKey),
+    connectionStatus,
+    serverVersion,
+  });
+});
+
+// ==================== WEBSOCKET SERVER ====================
+
 interface ExtWebSocket extends WebSocket {
   isAlive?: boolean;
 }
@@ -424,7 +901,6 @@ wss.on('connection', (ws: ExtWebSocket, req) => {
   });
 });
 
-// Periodic ping to keep WebSocket connections alive through NAT timeouts
 const pingInterval = setInterval(() => {
   wss.clients.forEach((client) => {
     const extWs = client as ExtWebSocket;
@@ -443,4 +919,5 @@ wss.on('close', () => {
 server.listen(PORT, () => {
   console.log(`[Moondyne Sync Server] Running on http://0.0.0.0:${PORT}`);
   console.log(`[Moondyne Sync Server] WebSocket available at ws://0.0.0.0:${PORT}/ws`);
+  console.log(`[Moondyne Sync Server] Photos directory: ${PHOTOS_DIR}`);
 });

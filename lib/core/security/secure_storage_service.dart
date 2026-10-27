@@ -50,6 +50,8 @@ class SecureStorageService {
     return token ?? AppConstants.defaultBandPassword;
   }
 
+  Future<String> getServerToken() => getServerAuthToken();
+
   Future<void> setServerAuthToken(String token) async {
     await _storage.write(key: AppConstants.keyServerAuthToken, value: token.trim());
   }

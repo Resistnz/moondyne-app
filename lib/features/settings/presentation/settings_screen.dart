@@ -15,10 +15,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late TextEditingController _geminiKeyController;
   late TextEditingController _serverUrlController;
   late TextEditingController _serverPassController;
+  late TextEditingController _immichUrlController;
+  late TextEditingController _immichApiKeyController;
 
   bool _isLoading = true;
   bool _isTestingSync = false;
   String? _syncTestResult;
+  bool _isTestingImmich = false;
+  String? _immichStatusMessage;
 
   @override
   void initState() {
@@ -26,6 +30,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _geminiKeyController = TextEditingController();
     _serverUrlController = TextEditingController();
     _serverPassController = TextEditingController();
+    _immichUrlController = TextEditingController(text: 'http://152.67.103.169:2283');
+    _immichApiKeyController = TextEditingController();
     _loadSettings();
   }
 
@@ -41,6 +47,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _serverPassController.text = serverPass;
       _isLoading = false;
     });
+
+    // Check Immich config
+    final photoRepo = ref.read(photoRepositoryProvider);
+    if (photoRepo != null) {
+      final immichConfig = await photoRepo.getImmichConfig();
+      if (immichConfig != null && mounted) {
+        setState(() {
+          if (immichConfig['immichUrl'] != null) {
+            _immichUrlController.text = immichConfig['immichUrl'];
+          }
+          final status = immichConfig['connectionStatus'];
+          final hasKey = immichConfig['hasApiKey'] == true;
+          final version = immichConfig['serverVersion'];
+          final verStr = version != null ? 'v${version['major']}.${version['minor']}.${version['patch']}' : '';
+          _immichStatusMessage = status == 'connected'
+              ? 'Connected to Immich $verStr ${hasKey ? "(API Key active)" : "(No API Key)"}'
+              : 'Immich status: $status';
+        });
+      }
+    }
   }
 
   @override
@@ -48,6 +74,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _geminiKeyController.dispose();
     _serverUrlController.dispose();
     _serverPassController.dispose();
+    _immichUrlController.dispose();
+    _immichApiKeyController.dispose();
     super.dispose();
   }
 
@@ -325,6 +353,112 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         _syncTestResult!,
                         style: TextStyle(
                           color: _syncTestResult!.contains('success') ? AppColors.success : AppColors.warning,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Immich Band Photo Vault
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.photo_library_outlined, color: AppColors.primary, size: 18),
+                        SizedBox(width: 8),
+                        Text('Immich Band Photo Vault', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Dedicated high-resolution photo server with automatic gig tagging and social media ready downloads.',
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _immichUrlController,
+                      decoration: const InputDecoration(
+                        labelText: 'Immich Server URL',
+                        hintText: 'http://152.67.103.169:2283',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _immichApiKeyController,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Immich API Key',
+                        hintText: 'Paste Immich API key...',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        ElevatedButton(
+                          onPressed: () async {
+                            final photoRepo = ref.read(photoRepositoryProvider);
+                            if (photoRepo != null) {
+                              final ok = await photoRepo.saveImmichConfig(
+                                immichUrl: _immichUrlController.text,
+                                apiKey: _immichApiKeyController.text,
+                              );
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(ok ? 'Immich configuration saved.' : 'Failed to save Immich config.'),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                          child: const Text('Save Immich Config'),
+                        ),
+                        const SizedBox(width: 10),
+                        OutlinedButton(
+                          onPressed: _isTestingImmich
+                              ? null
+                              : () async {
+                                  setState(() => _isTestingImmich = true);
+                                  final photoRepo = ref.read(photoRepositoryProvider);
+                                  final cfg = await photoRepo?.getImmichConfig();
+                                  if (mounted) {
+                                    setState(() {
+                                      _isTestingImmich = false;
+                                      if (cfg != null) {
+                                        final status = cfg['connectionStatus'];
+                                        final ver = cfg['serverVersion'];
+                                        final verStr = ver != null ? 'v${ver['major']}.${ver['minor']}.${ver['patch']}' : '';
+                                        final total = cfg['totalPhotos'] ?? 0;
+                                        _immichStatusMessage = status == 'connected'
+                                            ? 'Connected! Immich $verStr ($total band photos in vault)'
+                                            : 'Status: $status';
+                                      } else {
+                                        _immichStatusMessage = 'Cannot connect to Immich proxy';
+                                      }
+                                    });
+                                  }
+                                },
+                          child: _isTestingImmich
+                              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Text('Test Connection'),
+                        ),
+                      ],
+                    ),
+                    if (_immichStatusMessage != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _immichStatusMessage!,
+                        style: TextStyle(
+                          color: _immichStatusMessage!.contains('Connected') ? AppColors.success : AppColors.warning,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),

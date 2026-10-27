@@ -10,6 +10,8 @@ import '../../finances/presentation/finance_entry_dialog.dart';
 import '../../finances/presentation/finance_screen.dart';
 import '../../gigs/presentation/gig_detail_screen.dart';
 import '../../gigs/presentation/gig_edit_dialog.dart';
+import '../../photos/presentation/photo_gallery_screen.dart';
+import '../../photos/presentation/photo_upload_sheet.dart';
 import '../../setlist_ocr/presentation/setlist_scanner_screen.dart';
 import '../../songs/presentation/song_edit_dialog.dart';
 import '../../tasks/presentation/task_edit_dialog.dart';
@@ -172,6 +174,9 @@ class DashboardScreen extends ConsumerWidget {
               // 0. Top Alert Banner (if pending review)
               _buildTopOutstandingTaskBanner(context, ref, emailsAsync, tasksAsync),
 
+              // Post-Gig Photo Reminder Banner (if recent show has no photos)
+              _buildPostGigPhotoReminderBanner(context, ref),
+
               // 1. Next Upcoming Gig Card
               upcomingGigsAsync.when(
                 data: (upcoming) {
@@ -330,8 +335,22 @@ class DashboardScreen extends ConsumerWidget {
                     child: _buildActionTile(
                       icon: Icons.add_card_outlined,
                       label: 'Log Money',
-                      color: AppColors.success, // Emerald Green
+                      color: AppColors.success,
                       onTap: () => showDialog(context: context, builder: (_) => const FinanceEntryDialog()),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildActionTile(
+                      icon: Icons.photo_library_outlined,
+                      label: 'Photos',
+                      color: AppColors.primary,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const PhotoGalleryScreen()),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -683,6 +702,79 @@ class DashboardScreen extends ConsumerWidget {
       },
       loading: () => const SizedBox.shrink(),
       error: (_, _) => const SizedBox.shrink(),
+    );
+  }
+
+  Widget _buildPostGigPhotoReminderBanner(BuildContext context, WidgetRef ref) {
+    final gigsAsync = ref.watch(allGigsStreamProvider);
+    final photosAsync = ref.watch(allPhotosStreamProvider);
+
+    return gigsAsync.when(
+      data: (gigs) {
+        return photosAsync.when(
+          data: (photos) {
+            final now = DateTime.now();
+            final recentPastGigs = gigs.where((g) {
+              final diff = now.difference(g.gigDate);
+              return diff.inHours >= 0 && diff.inHours <= 72;
+            }).toList();
+
+            if (recentPastGigs.isEmpty) return const SizedBox.shrink();
+
+            final gigNeedingPhotos = recentPastGigs.where((g) => !photos.any((p) => p.gigId == g.id)).firstOrNull;
+            if (gigNeedingPhotos == null) return const SizedBox.shrink();
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => PhotoUploadSheet.show(context, preselectedGigId: gigNeedingPhotos.id),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.add_a_photo, color: AppColors.primary, size: 18),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Photos needed: ${gigNeedingPhotos.venueName}',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                            ),
+                            const Text(
+                              'Tap to upload stage shots to BandHQ & Immich',
+                              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right, size: 18, color: AppColors.primary),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+          loading: () => const SizedBox.shrink(),
+          error: (_, __) => const SizedBox.shrink(),
+        );
+      },
+      loading: () => const SizedBox.shrink(),
+      error: (_, __) => const SizedBox.shrink(),
     );
   }
 }

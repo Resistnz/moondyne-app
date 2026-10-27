@@ -96,9 +96,14 @@ pm2 save
 
 ### Endpoints
 - `GET /api/health`: Health status & connected WebSocket client count
-- `POST /api/sync/push`: Push pending tasks, gigs, songs, and finances from phone
+- `POST /api/sync/push`: Push pending tasks, gigs, songs, finances, and photos from phone
 - `GET /api/sync/pull?since={ISO}`: Pull remote updates from other band members
 - `WS /ws?token=moondyne2026`: Live WebSocket channel broadcasting delta events
+- `POST /api/photos/upload`: Multi-file high-res stage photo upload with auto-tagging (`#gig:id`, `#venue:name`, `#by:uploader`) and Immich sync
+- `GET /api/photos/feed`: Searchable photo feed (`?gigId=...&venue=...&search=...`)
+- `GET /api/photos/asset/:id/thumbnail`: Cached thumbnail proxy
+- `GET /api/photos/asset/:id/original`: Pristine full-resolution download for social media posting
+- `GET /api/photos/config` & `POST /api/photos/config`: Immich server connection and API key management
 
 ---
 

@@ -5516,6 +5516,866 @@ class SyncQueueCompanion extends UpdateCompanion<SyncQueueData> {
   }
 }
 
+class $GigPhotosTable extends GigPhotos
+    with TableInfo<$GigPhotosTable, GigPhoto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GigPhotosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _gigIdMeta = const VerificationMeta('gigId');
+  @override
+  late final GeneratedColumn<String> gigId = GeneratedColumn<String>(
+    'gig_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _venueMeta = const VerificationMeta('venue');
+  @override
+  late final GeneratedColumn<String> venue = GeneratedColumn<String>(
+    'venue',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _gigDateMeta = const VerificationMeta(
+    'gigDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> gigDate = GeneratedColumn<DateTime>(
+    'gig_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fileNameMeta = const VerificationMeta(
+    'fileName',
+  );
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+    'file_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _originalNameMeta = const VerificationMeta(
+    'originalName',
+  );
+  @override
+  late final GeneratedColumn<String> originalName = GeneratedColumn<String>(
+    'original_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fileSizeMeta = const VerificationMeta(
+    'fileSize',
+  );
+  @override
+  late final GeneratedColumn<int> fileSize = GeneratedColumn<int>(
+    'file_size',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _mimeTypeMeta = const VerificationMeta(
+    'mimeType',
+  );
+  @override
+  late final GeneratedColumn<String> mimeType = GeneratedColumn<String>(
+    'mime_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('image/jpeg'),
+  );
+  static const VerificationMeta _uploadedByMeta = const VerificationMeta(
+    'uploadedBy',
+  );
+  @override
+  late final GeneratedColumn<String> uploadedBy = GeneratedColumn<String>(
+    'uploaded_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Band Member'),
+  );
+  static const VerificationMeta _uploadedAtMeta = const VerificationMeta(
+    'uploadedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> uploadedAt = GeneratedColumn<DateTime>(
+    'uploaded_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _tagsMeta = const VerificationMeta('tags');
+  @override
+  late final GeneratedColumn<String> tags = GeneratedColumn<String>(
+    'tags',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _immichAssetIdMeta = const VerificationMeta(
+    'immichAssetId',
+  );
+  @override
+  late final GeneratedColumn<String> immichAssetId = GeneratedColumn<String>(
+    'immich_asset_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _localFilePathMeta = const VerificationMeta(
+    'localFilePath',
+  );
+  @override
+  late final GeneratedColumn<String> localFilePath = GeneratedColumn<String>(
+    'local_file_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('synced'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    gigId,
+    venue,
+    gigDate,
+    fileName,
+    originalName,
+    fileSize,
+    mimeType,
+    uploadedBy,
+    uploadedAt,
+    tags,
+    immichAssetId,
+    localFilePath,
+    updatedAt,
+    syncStatus,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'gig_photos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GigPhoto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('gig_id')) {
+      context.handle(
+        _gigIdMeta,
+        gigId.isAcceptableOrUnknown(data['gig_id']!, _gigIdMeta),
+      );
+    }
+    if (data.containsKey('venue')) {
+      context.handle(
+        _venueMeta,
+        venue.isAcceptableOrUnknown(data['venue']!, _venueMeta),
+      );
+    }
+    if (data.containsKey('gig_date')) {
+      context.handle(
+        _gigDateMeta,
+        gigDate.isAcceptableOrUnknown(data['gig_date']!, _gigDateMeta),
+      );
+    }
+    if (data.containsKey('file_name')) {
+      context.handle(
+        _fileNameMeta,
+        fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileNameMeta);
+    }
+    if (data.containsKey('original_name')) {
+      context.handle(
+        _originalNameMeta,
+        originalName.isAcceptableOrUnknown(
+          data['original_name']!,
+          _originalNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('file_size')) {
+      context.handle(
+        _fileSizeMeta,
+        fileSize.isAcceptableOrUnknown(data['file_size']!, _fileSizeMeta),
+      );
+    }
+    if (data.containsKey('mime_type')) {
+      context.handle(
+        _mimeTypeMeta,
+        mimeType.isAcceptableOrUnknown(data['mime_type']!, _mimeTypeMeta),
+      );
+    }
+    if (data.containsKey('uploaded_by')) {
+      context.handle(
+        _uploadedByMeta,
+        uploadedBy.isAcceptableOrUnknown(data['uploaded_by']!, _uploadedByMeta),
+      );
+    }
+    if (data.containsKey('uploaded_at')) {
+      context.handle(
+        _uploadedAtMeta,
+        uploadedAt.isAcceptableOrUnknown(data['uploaded_at']!, _uploadedAtMeta),
+      );
+    }
+    if (data.containsKey('tags')) {
+      context.handle(
+        _tagsMeta,
+        tags.isAcceptableOrUnknown(data['tags']!, _tagsMeta),
+      );
+    }
+    if (data.containsKey('immich_asset_id')) {
+      context.handle(
+        _immichAssetIdMeta,
+        immichAssetId.isAcceptableOrUnknown(
+          data['immich_asset_id']!,
+          _immichAssetIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('local_file_path')) {
+      context.handle(
+        _localFilePathMeta,
+        localFilePath.isAcceptableOrUnknown(
+          data['local_file_path']!,
+          _localFilePathMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  GigPhoto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GigPhoto(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      gigId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}gig_id'],
+      ),
+      venue: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}venue'],
+      ),
+      gigDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}gig_date'],
+      ),
+      fileName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_name'],
+      )!,
+      originalName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}original_name'],
+      ),
+      fileSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}file_size'],
+      )!,
+      mimeType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mime_type'],
+      )!,
+      uploadedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uploaded_by'],
+      )!,
+      uploadedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}uploaded_at'],
+      )!,
+      tags: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tags'],
+      ),
+      immichAssetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}immich_asset_id'],
+      ),
+      localFilePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_file_path'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_status'],
+      )!,
+    );
+  }
+
+  @override
+  $GigPhotosTable createAlias(String alias) {
+    return $GigPhotosTable(attachedDatabase, alias);
+  }
+}
+
+class GigPhoto extends DataClass implements Insertable<GigPhoto> {
+  final String id;
+  final String? gigId;
+  final String? venue;
+  final DateTime? gigDate;
+  final String fileName;
+  final String? originalName;
+  final int fileSize;
+  final String mimeType;
+  final String uploadedBy;
+  final DateTime uploadedAt;
+  final String? tags;
+  final String? immichAssetId;
+  final String? localFilePath;
+  final DateTime updatedAt;
+  final String syncStatus;
+  const GigPhoto({
+    required this.id,
+    this.gigId,
+    this.venue,
+    this.gigDate,
+    required this.fileName,
+    this.originalName,
+    required this.fileSize,
+    required this.mimeType,
+    required this.uploadedBy,
+    required this.uploadedAt,
+    this.tags,
+    this.immichAssetId,
+    this.localFilePath,
+    required this.updatedAt,
+    required this.syncStatus,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || gigId != null) {
+      map['gig_id'] = Variable<String>(gigId);
+    }
+    if (!nullToAbsent || venue != null) {
+      map['venue'] = Variable<String>(venue);
+    }
+    if (!nullToAbsent || gigDate != null) {
+      map['gig_date'] = Variable<DateTime>(gigDate);
+    }
+    map['file_name'] = Variable<String>(fileName);
+    if (!nullToAbsent || originalName != null) {
+      map['original_name'] = Variable<String>(originalName);
+    }
+    map['file_size'] = Variable<int>(fileSize);
+    map['mime_type'] = Variable<String>(mimeType);
+    map['uploaded_by'] = Variable<String>(uploadedBy);
+    map['uploaded_at'] = Variable<DateTime>(uploadedAt);
+    if (!nullToAbsent || tags != null) {
+      map['tags'] = Variable<String>(tags);
+    }
+    if (!nullToAbsent || immichAssetId != null) {
+      map['immich_asset_id'] = Variable<String>(immichAssetId);
+    }
+    if (!nullToAbsent || localFilePath != null) {
+      map['local_file_path'] = Variable<String>(localFilePath);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['sync_status'] = Variable<String>(syncStatus);
+    return map;
+  }
+
+  GigPhotosCompanion toCompanion(bool nullToAbsent) {
+    return GigPhotosCompanion(
+      id: Value(id),
+      gigId: gigId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(gigId),
+      venue: venue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(venue),
+      gigDate: gigDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(gigDate),
+      fileName: Value(fileName),
+      originalName: originalName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originalName),
+      fileSize: Value(fileSize),
+      mimeType: Value(mimeType),
+      uploadedBy: Value(uploadedBy),
+      uploadedAt: Value(uploadedAt),
+      tags: tags == null && nullToAbsent ? const Value.absent() : Value(tags),
+      immichAssetId: immichAssetId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(immichAssetId),
+      localFilePath: localFilePath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localFilePath),
+      updatedAt: Value(updatedAt),
+      syncStatus: Value(syncStatus),
+    );
+  }
+
+  factory GigPhoto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GigPhoto(
+      id: serializer.fromJson<String>(json['id']),
+      gigId: serializer.fromJson<String?>(json['gigId']),
+      venue: serializer.fromJson<String?>(json['venue']),
+      gigDate: serializer.fromJson<DateTime?>(json['gigDate']),
+      fileName: serializer.fromJson<String>(json['fileName']),
+      originalName: serializer.fromJson<String?>(json['originalName']),
+      fileSize: serializer.fromJson<int>(json['fileSize']),
+      mimeType: serializer.fromJson<String>(json['mimeType']),
+      uploadedBy: serializer.fromJson<String>(json['uploadedBy']),
+      uploadedAt: serializer.fromJson<DateTime>(json['uploadedAt']),
+      tags: serializer.fromJson<String?>(json['tags']),
+      immichAssetId: serializer.fromJson<String?>(json['immichAssetId']),
+      localFilePath: serializer.fromJson<String?>(json['localFilePath']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'gigId': serializer.toJson<String?>(gigId),
+      'venue': serializer.toJson<String?>(venue),
+      'gigDate': serializer.toJson<DateTime?>(gigDate),
+      'fileName': serializer.toJson<String>(fileName),
+      'originalName': serializer.toJson<String?>(originalName),
+      'fileSize': serializer.toJson<int>(fileSize),
+      'mimeType': serializer.toJson<String>(mimeType),
+      'uploadedBy': serializer.toJson<String>(uploadedBy),
+      'uploadedAt': serializer.toJson<DateTime>(uploadedAt),
+      'tags': serializer.toJson<String?>(tags),
+      'immichAssetId': serializer.toJson<String?>(immichAssetId),
+      'localFilePath': serializer.toJson<String?>(localFilePath),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+    };
+  }
+
+  GigPhoto copyWith({
+    String? id,
+    Value<String?> gigId = const Value.absent(),
+    Value<String?> venue = const Value.absent(),
+    Value<DateTime?> gigDate = const Value.absent(),
+    String? fileName,
+    Value<String?> originalName = const Value.absent(),
+    int? fileSize,
+    String? mimeType,
+    String? uploadedBy,
+    DateTime? uploadedAt,
+    Value<String?> tags = const Value.absent(),
+    Value<String?> immichAssetId = const Value.absent(),
+    Value<String?> localFilePath = const Value.absent(),
+    DateTime? updatedAt,
+    String? syncStatus,
+  }) => GigPhoto(
+    id: id ?? this.id,
+    gigId: gigId.present ? gigId.value : this.gigId,
+    venue: venue.present ? venue.value : this.venue,
+    gigDate: gigDate.present ? gigDate.value : this.gigDate,
+    fileName: fileName ?? this.fileName,
+    originalName: originalName.present ? originalName.value : this.originalName,
+    fileSize: fileSize ?? this.fileSize,
+    mimeType: mimeType ?? this.mimeType,
+    uploadedBy: uploadedBy ?? this.uploadedBy,
+    uploadedAt: uploadedAt ?? this.uploadedAt,
+    tags: tags.present ? tags.value : this.tags,
+    immichAssetId: immichAssetId.present
+        ? immichAssetId.value
+        : this.immichAssetId,
+    localFilePath: localFilePath.present
+        ? localFilePath.value
+        : this.localFilePath,
+    updatedAt: updatedAt ?? this.updatedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
+  );
+  GigPhoto copyWithCompanion(GigPhotosCompanion data) {
+    return GigPhoto(
+      id: data.id.present ? data.id.value : this.id,
+      gigId: data.gigId.present ? data.gigId.value : this.gigId,
+      venue: data.venue.present ? data.venue.value : this.venue,
+      gigDate: data.gigDate.present ? data.gigDate.value : this.gigDate,
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
+      originalName: data.originalName.present
+          ? data.originalName.value
+          : this.originalName,
+      fileSize: data.fileSize.present ? data.fileSize.value : this.fileSize,
+      mimeType: data.mimeType.present ? data.mimeType.value : this.mimeType,
+      uploadedBy: data.uploadedBy.present
+          ? data.uploadedBy.value
+          : this.uploadedBy,
+      uploadedAt: data.uploadedAt.present
+          ? data.uploadedAt.value
+          : this.uploadedAt,
+      tags: data.tags.present ? data.tags.value : this.tags,
+      immichAssetId: data.immichAssetId.present
+          ? data.immichAssetId.value
+          : this.immichAssetId,
+      localFilePath: data.localFilePath.present
+          ? data.localFilePath.value
+          : this.localFilePath,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GigPhoto(')
+          ..write('id: $id, ')
+          ..write('gigId: $gigId, ')
+          ..write('venue: $venue, ')
+          ..write('gigDate: $gigDate, ')
+          ..write('fileName: $fileName, ')
+          ..write('originalName: $originalName, ')
+          ..write('fileSize: $fileSize, ')
+          ..write('mimeType: $mimeType, ')
+          ..write('uploadedBy: $uploadedBy, ')
+          ..write('uploadedAt: $uploadedAt, ')
+          ..write('tags: $tags, ')
+          ..write('immichAssetId: $immichAssetId, ')
+          ..write('localFilePath: $localFilePath, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncStatus: $syncStatus')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    gigId,
+    venue,
+    gigDate,
+    fileName,
+    originalName,
+    fileSize,
+    mimeType,
+    uploadedBy,
+    uploadedAt,
+    tags,
+    immichAssetId,
+    localFilePath,
+    updatedAt,
+    syncStatus,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GigPhoto &&
+          other.id == this.id &&
+          other.gigId == this.gigId &&
+          other.venue == this.venue &&
+          other.gigDate == this.gigDate &&
+          other.fileName == this.fileName &&
+          other.originalName == this.originalName &&
+          other.fileSize == this.fileSize &&
+          other.mimeType == this.mimeType &&
+          other.uploadedBy == this.uploadedBy &&
+          other.uploadedAt == this.uploadedAt &&
+          other.tags == this.tags &&
+          other.immichAssetId == this.immichAssetId &&
+          other.localFilePath == this.localFilePath &&
+          other.updatedAt == this.updatedAt &&
+          other.syncStatus == this.syncStatus);
+}
+
+class GigPhotosCompanion extends UpdateCompanion<GigPhoto> {
+  final Value<String> id;
+  final Value<String?> gigId;
+  final Value<String?> venue;
+  final Value<DateTime?> gigDate;
+  final Value<String> fileName;
+  final Value<String?> originalName;
+  final Value<int> fileSize;
+  final Value<String> mimeType;
+  final Value<String> uploadedBy;
+  final Value<DateTime> uploadedAt;
+  final Value<String?> tags;
+  final Value<String?> immichAssetId;
+  final Value<String?> localFilePath;
+  final Value<DateTime> updatedAt;
+  final Value<String> syncStatus;
+  final Value<int> rowid;
+  const GigPhotosCompanion({
+    this.id = const Value.absent(),
+    this.gigId = const Value.absent(),
+    this.venue = const Value.absent(),
+    this.gigDate = const Value.absent(),
+    this.fileName = const Value.absent(),
+    this.originalName = const Value.absent(),
+    this.fileSize = const Value.absent(),
+    this.mimeType = const Value.absent(),
+    this.uploadedBy = const Value.absent(),
+    this.uploadedAt = const Value.absent(),
+    this.tags = const Value.absent(),
+    this.immichAssetId = const Value.absent(),
+    this.localFilePath = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GigPhotosCompanion.insert({
+    required String id,
+    this.gigId = const Value.absent(),
+    this.venue = const Value.absent(),
+    this.gigDate = const Value.absent(),
+    required String fileName,
+    this.originalName = const Value.absent(),
+    this.fileSize = const Value.absent(),
+    this.mimeType = const Value.absent(),
+    this.uploadedBy = const Value.absent(),
+    this.uploadedAt = const Value.absent(),
+    this.tags = const Value.absent(),
+    this.immichAssetId = const Value.absent(),
+    this.localFilePath = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       fileName = Value(fileName);
+  static Insertable<GigPhoto> custom({
+    Expression<String>? id,
+    Expression<String>? gigId,
+    Expression<String>? venue,
+    Expression<DateTime>? gigDate,
+    Expression<String>? fileName,
+    Expression<String>? originalName,
+    Expression<int>? fileSize,
+    Expression<String>? mimeType,
+    Expression<String>? uploadedBy,
+    Expression<DateTime>? uploadedAt,
+    Expression<String>? tags,
+    Expression<String>? immichAssetId,
+    Expression<String>? localFilePath,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? syncStatus,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (gigId != null) 'gig_id': gigId,
+      if (venue != null) 'venue': venue,
+      if (gigDate != null) 'gig_date': gigDate,
+      if (fileName != null) 'file_name': fileName,
+      if (originalName != null) 'original_name': originalName,
+      if (fileSize != null) 'file_size': fileSize,
+      if (mimeType != null) 'mime_type': mimeType,
+      if (uploadedBy != null) 'uploaded_by': uploadedBy,
+      if (uploadedAt != null) 'uploaded_at': uploadedAt,
+      if (tags != null) 'tags': tags,
+      if (immichAssetId != null) 'immich_asset_id': immichAssetId,
+      if (localFilePath != null) 'local_file_path': localFilePath,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GigPhotosCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? gigId,
+    Value<String?>? venue,
+    Value<DateTime?>? gigDate,
+    Value<String>? fileName,
+    Value<String?>? originalName,
+    Value<int>? fileSize,
+    Value<String>? mimeType,
+    Value<String>? uploadedBy,
+    Value<DateTime>? uploadedAt,
+    Value<String?>? tags,
+    Value<String?>? immichAssetId,
+    Value<String?>? localFilePath,
+    Value<DateTime>? updatedAt,
+    Value<String>? syncStatus,
+    Value<int>? rowid,
+  }) {
+    return GigPhotosCompanion(
+      id: id ?? this.id,
+      gigId: gigId ?? this.gigId,
+      venue: venue ?? this.venue,
+      gigDate: gigDate ?? this.gigDate,
+      fileName: fileName ?? this.fileName,
+      originalName: originalName ?? this.originalName,
+      fileSize: fileSize ?? this.fileSize,
+      mimeType: mimeType ?? this.mimeType,
+      uploadedBy: uploadedBy ?? this.uploadedBy,
+      uploadedAt: uploadedAt ?? this.uploadedAt,
+      tags: tags ?? this.tags,
+      immichAssetId: immichAssetId ?? this.immichAssetId,
+      localFilePath: localFilePath ?? this.localFilePath,
+      updatedAt: updatedAt ?? this.updatedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (gigId.present) {
+      map['gig_id'] = Variable<String>(gigId.value);
+    }
+    if (venue.present) {
+      map['venue'] = Variable<String>(venue.value);
+    }
+    if (gigDate.present) {
+      map['gig_date'] = Variable<DateTime>(gigDate.value);
+    }
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
+    if (originalName.present) {
+      map['original_name'] = Variable<String>(originalName.value);
+    }
+    if (fileSize.present) {
+      map['file_size'] = Variable<int>(fileSize.value);
+    }
+    if (mimeType.present) {
+      map['mime_type'] = Variable<String>(mimeType.value);
+    }
+    if (uploadedBy.present) {
+      map['uploaded_by'] = Variable<String>(uploadedBy.value);
+    }
+    if (uploadedAt.present) {
+      map['uploaded_at'] = Variable<DateTime>(uploadedAt.value);
+    }
+    if (tags.present) {
+      map['tags'] = Variable<String>(tags.value);
+    }
+    if (immichAssetId.present) {
+      map['immich_asset_id'] = Variable<String>(immichAssetId.value);
+    }
+    if (localFilePath.present) {
+      map['local_file_path'] = Variable<String>(localFilePath.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GigPhotosCompanion(')
+          ..write('id: $id, ')
+          ..write('gigId: $gigId, ')
+          ..write('venue: $venue, ')
+          ..write('gigDate: $gigDate, ')
+          ..write('fileName: $fileName, ')
+          ..write('originalName: $originalName, ')
+          ..write('fileSize: $fileSize, ')
+          ..write('mimeType: $mimeType, ')
+          ..write('uploadedBy: $uploadedBy, ')
+          ..write('uploadedAt: $uploadedAt, ')
+          ..write('tags: $tags, ')
+          ..write('immichAssetId: $immichAssetId, ')
+          ..write('localFilePath: $localFilePath, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5527,6 +6387,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $EmailsTable emails = $EmailsTable(this);
   late final $BandMembersTable bandMembers = $BandMembersTable(this);
   late final $SyncQueueTable syncQueue = $SyncQueueTable(this);
+  late final $GigPhotosTable gigPhotos = $GigPhotosTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5540,6 +6401,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     emails,
     bandMembers,
     syncQueue,
+    gigPhotos,
   ];
 }
 
@@ -8225,6 +9087,411 @@ typedef $$SyncQueueTableProcessedTableManager =
       SyncQueueData,
       PrefetchHooks Function()
     >;
+typedef $$GigPhotosTableCreateCompanionBuilder =
+    GigPhotosCompanion Function({
+      required String id,
+      Value<String?> gigId,
+      Value<String?> venue,
+      Value<DateTime?> gigDate,
+      required String fileName,
+      Value<String?> originalName,
+      Value<int> fileSize,
+      Value<String> mimeType,
+      Value<String> uploadedBy,
+      Value<DateTime> uploadedAt,
+      Value<String?> tags,
+      Value<String?> immichAssetId,
+      Value<String?> localFilePath,
+      Value<DateTime> updatedAt,
+      Value<String> syncStatus,
+      Value<int> rowid,
+    });
+typedef $$GigPhotosTableUpdateCompanionBuilder =
+    GigPhotosCompanion Function({
+      Value<String> id,
+      Value<String?> gigId,
+      Value<String?> venue,
+      Value<DateTime?> gigDate,
+      Value<String> fileName,
+      Value<String?> originalName,
+      Value<int> fileSize,
+      Value<String> mimeType,
+      Value<String> uploadedBy,
+      Value<DateTime> uploadedAt,
+      Value<String?> tags,
+      Value<String?> immichAssetId,
+      Value<String?> localFilePath,
+      Value<DateTime> updatedAt,
+      Value<String> syncStatus,
+      Value<int> rowid,
+    });
+
+class $$GigPhotosTableFilterComposer
+    extends Composer<_$AppDatabase, $GigPhotosTable> {
+  $$GigPhotosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get gigId => $composableBuilder(
+    column: $table.gigId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get venue => $composableBuilder(
+    column: $table.venue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get gigDate => $composableBuilder(
+    column: $table.gigDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get originalName => $composableBuilder(
+    column: $table.originalName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fileSize => $composableBuilder(
+    column: $table.fileSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mimeType => $composableBuilder(
+    column: $table.mimeType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uploadedBy => $composableBuilder(
+    column: $table.uploadedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get uploadedAt => $composableBuilder(
+    column: $table.uploadedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tags => $composableBuilder(
+    column: $table.tags,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get immichAssetId => $composableBuilder(
+    column: $table.immichAssetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localFilePath => $composableBuilder(
+    column: $table.localFilePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GigPhotosTableOrderingComposer
+    extends Composer<_$AppDatabase, $GigPhotosTable> {
+  $$GigPhotosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get gigId => $composableBuilder(
+    column: $table.gigId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get venue => $composableBuilder(
+    column: $table.venue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get gigDate => $composableBuilder(
+    column: $table.gigDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get originalName => $composableBuilder(
+    column: $table.originalName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fileSize => $composableBuilder(
+    column: $table.fileSize,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mimeType => $composableBuilder(
+    column: $table.mimeType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get uploadedBy => $composableBuilder(
+    column: $table.uploadedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get uploadedAt => $composableBuilder(
+    column: $table.uploadedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tags => $composableBuilder(
+    column: $table.tags,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get immichAssetId => $composableBuilder(
+    column: $table.immichAssetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localFilePath => $composableBuilder(
+    column: $table.localFilePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GigPhotosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GigPhotosTable> {
+  $$GigPhotosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get gigId =>
+      $composableBuilder(column: $table.gigId, builder: (column) => column);
+
+  GeneratedColumn<String> get venue =>
+      $composableBuilder(column: $table.venue, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get gigDate =>
+      $composableBuilder(column: $table.gigDate, builder: (column) => column);
+
+  GeneratedColumn<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => column);
+
+  GeneratedColumn<String> get originalName => $composableBuilder(
+    column: $table.originalName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get fileSize =>
+      $composableBuilder(column: $table.fileSize, builder: (column) => column);
+
+  GeneratedColumn<String> get mimeType =>
+      $composableBuilder(column: $table.mimeType, builder: (column) => column);
+
+  GeneratedColumn<String> get uploadedBy => $composableBuilder(
+    column: $table.uploadedBy,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get uploadedAt => $composableBuilder(
+    column: $table.uploadedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get tags =>
+      $composableBuilder(column: $table.tags, builder: (column) => column);
+
+  GeneratedColumn<String> get immichAssetId => $composableBuilder(
+    column: $table.immichAssetId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get localFilePath => $composableBuilder(
+    column: $table.localFilePath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+}
+
+class $$GigPhotosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GigPhotosTable,
+          GigPhoto,
+          $$GigPhotosTableFilterComposer,
+          $$GigPhotosTableOrderingComposer,
+          $$GigPhotosTableAnnotationComposer,
+          $$GigPhotosTableCreateCompanionBuilder,
+          $$GigPhotosTableUpdateCompanionBuilder,
+          (GigPhoto, BaseReferences<_$AppDatabase, $GigPhotosTable, GigPhoto>),
+          GigPhoto,
+          PrefetchHooks Function()
+        > {
+  $$GigPhotosTableTableManager(_$AppDatabase db, $GigPhotosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GigPhotosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GigPhotosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GigPhotosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> gigId = const Value.absent(),
+                Value<String?> venue = const Value.absent(),
+                Value<DateTime?> gigDate = const Value.absent(),
+                Value<String> fileName = const Value.absent(),
+                Value<String?> originalName = const Value.absent(),
+                Value<int> fileSize = const Value.absent(),
+                Value<String> mimeType = const Value.absent(),
+                Value<String> uploadedBy = const Value.absent(),
+                Value<DateTime> uploadedAt = const Value.absent(),
+                Value<String?> tags = const Value.absent(),
+                Value<String?> immichAssetId = const Value.absent(),
+                Value<String?> localFilePath = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GigPhotosCompanion(
+                id: id,
+                gigId: gigId,
+                venue: venue,
+                gigDate: gigDate,
+                fileName: fileName,
+                originalName: originalName,
+                fileSize: fileSize,
+                mimeType: mimeType,
+                uploadedBy: uploadedBy,
+                uploadedAt: uploadedAt,
+                tags: tags,
+                immichAssetId: immichAssetId,
+                localFilePath: localFilePath,
+                updatedAt: updatedAt,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> gigId = const Value.absent(),
+                Value<String?> venue = const Value.absent(),
+                Value<DateTime?> gigDate = const Value.absent(),
+                required String fileName,
+                Value<String?> originalName = const Value.absent(),
+                Value<int> fileSize = const Value.absent(),
+                Value<String> mimeType = const Value.absent(),
+                Value<String> uploadedBy = const Value.absent(),
+                Value<DateTime> uploadedAt = const Value.absent(),
+                Value<String?> tags = const Value.absent(),
+                Value<String?> immichAssetId = const Value.absent(),
+                Value<String?> localFilePath = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GigPhotosCompanion.insert(
+                id: id,
+                gigId: gigId,
+                venue: venue,
+                gigDate: gigDate,
+                fileName: fileName,
+                originalName: originalName,
+                fileSize: fileSize,
+                mimeType: mimeType,
+                uploadedBy: uploadedBy,
+                uploadedAt: uploadedAt,
+                tags: tags,
+                immichAssetId: immichAssetId,
+                localFilePath: localFilePath,
+                updatedAt: updatedAt,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GigPhotosTable, GigPhoto>(table),
+                  BaseReferences<_$AppDatabase, $GigPhotosTable, GigPhoto>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GigPhotosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GigPhotosTable,
+      GigPhoto,
+      $$GigPhotosTableFilterComposer,
+      $$GigPhotosTableOrderingComposer,
+      $$GigPhotosTableAnnotationComposer,
+      $$GigPhotosTableCreateCompanionBuilder,
+      $$GigPhotosTableUpdateCompanionBuilder,
+      (GigPhoto, BaseReferences<_$AppDatabase, $GigPhotosTable, GigPhoto>),
+      GigPhoto,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8244,4 +9511,6 @@ class $AppDatabaseManager {
       $$BandMembersTableTableManager(_db, _db.bandMembers);
   $$SyncQueueTableTableManager get syncQueue =>
       $$SyncQueueTableTableManager(_db, _db.syncQueue);
+  $$GigPhotosTableTableManager get gigPhotos =>
+      $$GigPhotosTableTableManager(_db, _db.gigPhotos);
 }

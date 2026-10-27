@@ -16,6 +16,7 @@ part 'app_database.g.dart';
   Emails,
   BandMembers,
   SyncQueue,
+  GigPhotos,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
@@ -25,7 +26,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration {
@@ -42,6 +43,9 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(gigs, gigs.isPaid);
           await m.addColumn(gigs, gigs.invoiceSentDate);
         }
+        if (from < 3) {
+          await m.createTable(gigPhotos);
+        }
       },
       beforeOpen: (details) async {
         // Clean up legacy placeholder IDs if present
@@ -54,31 +58,31 @@ class AppDatabase extends _$AppDatabase {
             name: 'Toby',
             role: 'Guitar',
             email: const Value('toby@moondyne.band'),
-            avatarColorValue: const Value(0xFF6366F1), // Indigo
+            avatarColorValue: const Value(0xFFD2693E), // Terracotta
           ),
           BandMembersCompanion.insert(
             id: 'member_zeke',
             name: 'Zeke',
             role: 'Guitar',
-            avatarColorValue: const Value(0xFF06B6D4), // Cyan
+            avatarColorValue: const Value(0xFF5E9E82), // Eucalyptus
           ),
           BandMembersCompanion.insert(
             id: 'member_taya',
             name: 'Taya',
             role: 'Vocals',
-            avatarColorValue: const Value(0xFFA855F7), // Purple
+            avatarColorValue: const Value(0xFFDE9F3F), // Desert Ochre
           ),
           BandMembersCompanion.insert(
             id: 'member_ewen',
             name: 'Ewen',
             role: 'Drums',
-            avatarColorValue: const Value(0xFFF59E0B), // Amber
+            avatarColorValue: const Value(0xFFDE7A33), // Sunset Copper
           ),
           BandMembersCompanion.insert(
             id: 'member_rhys',
             name: 'Rhys',
             role: 'Bass',
-            avatarColorValue: const Value(0xFF10B981), // Emerald
+            avatarColorValue: const Value(0xFF4F9A68), // Forest Olive
           ),
         ];
 

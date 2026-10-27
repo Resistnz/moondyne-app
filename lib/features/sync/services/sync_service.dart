@@ -118,8 +118,8 @@ class SyncService {
           try {
             final data = jsonDecode(message.toString());
             final event = data['event'];
-            if (event == 'DELTA_UPDATE' || event == 'INCOMING_EMAIL_SYNC') {
-              // Remote band member made changes or new email arrived; pull immediately
+            if (event == 'DELTA_UPDATE' || event == 'INCOMING_EMAIL_SYNC' || event == 'PHOTO_UPDATE') {
+              // Remote band member made changes, uploaded photos, or new email arrived; pull immediately
               triggerImmediateSync();
             }
           } catch (_) {
@@ -403,6 +403,7 @@ class SyncService {
     final delSongs = List<String>.from(deleted['songs'] ?? []);
     final delFinances = List<String>.from(deleted['finances'] ?? []);
     final delSetlists = List<String>.from(deleted['setlists'] ?? []);
+    final delPhotos = List<String>.from(deleted['photos'] ?? []);
 
     if (delTasks.isNotEmpty) {
       await (_db.delete(_db.tasks)..where((t) => t.id.isIn(delTasks))).go();
@@ -420,6 +421,9 @@ class SyncService {
     if (delSetlists.isNotEmpty) {
       await (_db.delete(_db.gigSetlists)..where((t) => t.id.isIn(delSetlists))).go();
     }
+    if (delPhotos.isNotEmpty) {
+      await (_db.delete(_db.gigPhotos)..where((t) => t.id.isIn(delPhotos))).go();
+    }
 
     // Check local pending deletions so we never resurrect an item deleted locally
     final localDeletions = await (_db.select(_db.syncQueue)..where((t) => t.action.equals('delete'))).get();
@@ -431,6 +435,7 @@ class SyncService {
     final allDeletedSongIds = {...delSongs, ...localDeletedIds, ...pushedDeletedRecordIds};
     final allDeletedFinanceIds = {...delFinances, ...localDeletedIds, ...pushedDeletedRecordIds};
     final allDeletedSetlistIds = {...delSetlists, ...localDeletedIds, ...pushedDeletedRecordIds};
+    final allDeletedPhotoIds = {...delPhotos, ...localDeletedIds, ...pushedDeletedRecordIds};
 
     // 1. Tasks
     final tasks = delta['tasks'] as List<dynamic>? ?? [];
@@ -575,6 +580,37 @@ class SyncService {
               notes: Value(map['notes'] as String?),
               rawOcrText: Value(map['rawOcrText'] as String?),
               updatedAt: Value(map['updatedAt'] != null ? DateTime.parse(map['updatedAt']) : DateTime.now()),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+
+    // 6. Stage & Gig Photos
+    final photos = delta['photos'] as List<dynamic>? ?? [];
+    for (final item in photos) {
+      final map = item as Map<String, dynamic>;
+      final id = map['id'] as String;
+      if (allDeletedPhotoIds.contains(id)) continue;
+
+      final existing = await (_db.select(_db.gigPhotos)..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existing != null && existing.syncStatus == 'pending') continue;
+
+      final pTags = map['tags'] is List ? jsonEncode(map['tags']) : map['tags'] as String?;
+      await _db.into(_db.gigPhotos).insertOnConflictUpdate(
+            GigPhotosCompanion.insert(
+              id: id,
+              gigId: Value(map['gigId'] as String?),
+              venue: Value(map['venue'] as String?),
+              gigDate: Value(map['gigDate'] != null ? DateTime.tryParse(map['gigDate'] as String) : null),
+              fileName: map['fileName'] as String,
+              originalName: Value(map['originalName'] as String?),
+              fileSize: Value((map['fileSize'] as num?)?.toInt() ?? 0),
+              mimeType: Value((map['mimeType'] as String?) ?? 'image/jpeg'),
+              uploadedBy: Value((map['uploadedBy'] as String?) ?? 'Band Member'),
+              uploadedAt: Value(map['uploadedAt'] != null ? DateTime.tryParse(map['uploadedAt'] as String) ?? DateTime.now() : DateTime.now()),
+              tags: Value(pTags),
+              immichAssetId: Value(map['immichAssetId'] as String?),
+              updatedAt: Value(DateTime.now()),
               syncStatus: const Value('synced'),
             ),
           );

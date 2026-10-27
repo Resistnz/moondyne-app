@@ -7,6 +7,7 @@ import '../../features/emails/services/gmail_service.dart';
 import '../../features/finances/data/finance_repository.dart';
 import '../../features/gigs/data/gig_repository.dart';
 import '../../features/setlist_ocr/services/setlist_ocr_service.dart';
+import '../../features/photos/data/photo_repository.dart';
 import '../../features/songs/data/song_repository.dart';
 import '../../features/sync/services/sync_service.dart';
 import '../../features/tasks/data/task_repository.dart';
@@ -55,6 +56,15 @@ final taskRepositoryProvider = Provider<TaskRepository?>((ref) {
   final sync = ref.watch(syncServiceProvider);
   return dbAsync.whenOrNull(
     data: (db) => TaskRepository(db, onDataChanged: () => sync?.triggerImmediateSync()),
+  );
+});
+
+final photoRepositoryProvider = Provider<PhotoRepository?>((ref) {
+  final dbAsync = ref.watch(databaseProvider);
+  final storage = ref.watch(secureStorageProvider);
+  final sync = ref.watch(syncServiceProvider);
+  return dbAsync.whenOrNull(
+    data: (db) => PhotoRepository(db, storage, onDataChanged: () => sync?.triggerImmediateSync()),
   );
 });
 
@@ -166,6 +176,18 @@ final syncStatusStreamProvider = StreamProvider<SyncStatusState>((ref) {
   final syncService = ref.watch(syncServiceProvider);
   if (syncService == null) return Stream.value(const SyncStatusState());
   return syncService.statusStream;
+});
+
+final allPhotosStreamProvider = StreamProvider<List<GigPhoto>>((ref) {
+  final repo = ref.watch(photoRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchAllPhotos();
+});
+
+final photosForGigStreamProvider = StreamProvider.family<List<GigPhoto>, String>((ref, gigId) {
+  final repo = ref.watch(photoRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchPhotosForGig(gigId);
 });
 
 // Active Band Member Selection Notifier

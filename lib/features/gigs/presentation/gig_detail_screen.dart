@@ -5,6 +5,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
 import '../../finances/presentation/finance_entry_dialog.dart';
+import '../../photos/presentation/photo_upload_sheet.dart';
+import '../../photos/presentation/photo_viewer_screen.dart';
 import '../../setlist_ocr/presentation/setlist_scanner_screen.dart';
 import 'gig_edit_dialog.dart';
 
@@ -439,6 +441,101 @@ class GigDetailScreen extends ConsumerWidget {
                   loading: () => const Center(child: CircularProgressIndicator()),
                   error: (e, _) => Text('Error loading setlist: $e'),
                 ),
+
+                const SizedBox(height: 18),
+
+                // Stage Photos Section
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Stage Photos',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const Icon(Icons.add_a_photo_outlined, size: 16, color: AppColors.primary),
+                      label: const Text('Add', style: TextStyle(fontSize: 12, color: AppColors.primary)),
+                      onPressed: () => PhotoUploadSheet.show(context, preselectedGigId: gig.id),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                Consumer(
+                  builder: (context, ref, _) {
+                    final photosAsync = ref.watch(photosForGigStreamProvider(gig.id));
+                    return photosAsync.when(
+                      data: (photos) {
+                        if (photos.isEmpty) {
+                          return InkWell(
+                            onTap: () => PhotoUploadSheet.show(context, preselectedGigId: gig.id),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 20),
+                              decoration: BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: const [
+                                  Icon(Icons.add_a_photo_outlined, size: 20, color: AppColors.textSecondary),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'No stage photos yet • Tap to upload',
+                                    style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }
+
+                        return SizedBox(
+                          height: 110,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: photos.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 8),
+                            itemBuilder: (context, idx) {
+                              final p = photos[idx];
+                              return GestureDetector(
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => PhotoViewerScreen(photo: p),
+                                    ),
+                                  );
+                                },
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Container(
+                                    width: 110,
+                                    height: 110,
+                                    color: AppColors.surfaceLight,
+                                    child: _buildPhotoThumbnail(ref, p),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                      loading: () => const SizedBox(
+                        height: 60,
+                        child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                      ),
+                      error: (_, __) => const SizedBox.shrink(),
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -703,6 +800,38 @@ class GigDetailScreen extends ConsumerWidget {
           ),
         );
       }).toList(),
+    );
+  }
+
+  Widget _buildPhotoThumbnail(WidgetRef ref, GigPhoto photo) {
+    return FutureBuilder<String>(
+      future: ref.read(photoRepositoryProvider)?.getThumbnailUrl(photo.id),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Center(
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+            ),
+          );
+        }
+        final url = snapshot.data!;
+        return FutureBuilder<String?>(
+          future: ref.read(secureStorageProvider).getServerToken(),
+          builder: (context, tokenSnap) {
+            final token = tokenSnap.data ?? '';
+            return Image.network(
+              url,
+              headers: token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Center(
+                child: Icon(Icons.broken_image, color: AppColors.textSecondary, size: 24),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

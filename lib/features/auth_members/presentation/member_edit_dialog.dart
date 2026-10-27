@@ -22,14 +22,14 @@ class _MemberEditDialogState extends ConsumerState<MemberEditDialog> {
   late int _avatarColor;
 
   final List<int> _palette = const [
-    0xFF6366F1, // Indigo (Toby)
-    0xFF06B6D4, // Cyan (Zeke)
-    0xFFA855F7, // Purple (Taya)
-    0xFFF59E0B, // Amber (Ewen)
-    0xFF10B981, // Emerald (Rhys)
-    0xFFF43F5E, // Rose
-    0xFF38BDF8, // Sky
-    0xFF94A3B8, // Slate
+    0xFFD2693E, // Terracotta (Toby)
+    0xFF5E9E82, // Eucalyptus (Zeke)
+    0xFFDE9F3F, // Desert Ochre (Taya)
+    0xFFDE7A33, // Sunset Copper (Ewen)
+    0xFF4F9A68, // Forest Olive (Rhys)
+    0xFFCE4A4A, // Burnt Brick
+    0xFF5B8E8B, // Dusty River Stone
+    0xFF756E65, // Warm Ash
   ];
 
   @override
