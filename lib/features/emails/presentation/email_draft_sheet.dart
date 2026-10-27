@@ -32,6 +32,11 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
     return text.contains('invoice') || text.contains('tax invoice') || text.contains('remittance');
   }
 
+  String? get _detectedInvoiceNumber {
+    final match = RegExp(r'TAX INVOICE #([A-Za-z0-9\-_]+)', caseSensitive: false).firstMatch(_draftController.text);
+    return match?.group(1);
+  }
+
   bool get _isStagePlotRequest {
     final text = '${widget.email.subject} ${widget.email.bodyText}'.toLowerCase();
     return text.contains('stage plot') || text.contains('stageplot') || text.contains('input list') || text.contains('tech spec');
@@ -169,53 +174,75 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                 children: [
                   // 1. Specific Intent Notification Cards
                   if (_isInvoiceRequest) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.warning.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.receipt_long, color: AppColors.warning, size: 24),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Tax Invoice Request Detected',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.warning),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Auto-generates official ATO PDF Tax Invoice with bank details & updates draft reply.',
-                                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                                ),
-                              ],
+                    if (_detectedInvoiceNumber != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.success.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.success.withValues(alpha: 0.35)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.check_circle_outline, color: AppColors.success, size: 24),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Tax Invoice #$_detectedInvoiceNumber Ready',
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.success),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  const Text(
+                                    'ATO PDF generated automatically. Banking details populated in draft.',
+                                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.warning,
-                              foregroundColor: Colors.black,
-                              visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.success,
+                                foregroundColor: Colors.black,
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              ),
+                              icon: const Icon(Icons.share, size: 14),
+                              label: const Text('Share PDF', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                              onPressed: () async {
+                                final pdfService = ref.read(invoicePdfServiceProvider);
+                                final file = await pdfService.findExistingInvoicePdf(_detectedInvoiceNumber!);
+                                if (file != null) {
+                                  await pdfService.shareInvoicePdf(
+                                    file,
+                                    invoiceNumber: _detectedInvoiceNumber!,
+                                    recipientName: e.senderName ?? e.sender,
+                                  );
+                                } else {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text('PDF invoice file not found in temp cache. Tap Edit to regenerate.')),
+                                    );
+                                  }
+                                }
+                              },
                             ),
-                            icon: const Icon(Icons.picture_as_pdf, size: 14),
-                            label: const Text('Generate PDF', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                            onPressed: () async {
-                              final sender = e.senderName ?? e.sender;
-                              final invoice = await InvoiceGenerateDialog.show(
-                                context,
-                                initialRecipient: sender.split('<')[0].replaceAll('"', '').trim(),
-                                initialDescription: 'Live Musical Performance for ${sender.split('<')[0].replaceAll('"', '').trim()}',
-                              );
-                              if (invoice != null && mounted) {
-                                // Update draft text to reference generated invoice
-                                final updatedDraft = '''Hi ${sender.split(' ')[0]},
+                            const SizedBox(width: 6),
+                            IconButton(
+                              icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.textMuted),
+                              tooltip: 'Edit Invoice Details',
+                              onPressed: () async {
+                                final sender = e.senderName ?? e.sender;
+                                final invoice = await InvoiceGenerateDialog.show(
+                                  context,
+                                  initialRecipient: sender.split('<')[0].replaceAll('"', '').trim(),
+                                  initialDescription: 'Live Musical Performance for ${sender.split('<')[0].replaceAll('"', '').trim()}',
+                                );
+                                if (invoice != null && mounted) {
+                                  final updatedDraft = '''Hi ${sender.split(' ')[0]},
 
 Thanks for having Moondyne! Please find our Tax Invoice #${invoice.invoiceNumber} attached for our live performance:
 
@@ -241,17 +268,101 @@ The PDF Tax Invoice has been generated and is attached. Please let us know once 
 Best regards,
 Toby & Moondyne
 ${invoice.contactEmail}''';
-                                setState(() {
-                                  _draftController.text = updatedDraft;
-                                });
-                                final gmail = ref.read(gmailServiceProvider);
-                                await gmail?.updateDraftText(e.id, updatedDraft);
-                              }
-                            },
-                          ),
-                        ],
+                                  setState(() {
+                                    _draftController.text = updatedDraft;
+                                  });
+                                  final gmail = ref.read(gmailServiceProvider);
+                                  await gmail?.updateDraftText(e.id, updatedDraft);
+                                }
+                              },
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                    ] else ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.warning.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.receipt_long, color: AppColors.warning, size: 24),
+                            const SizedBox(width: 12),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Tax Invoice Request Detected',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.warning),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Auto-generates official ATO PDF Tax Invoice with bank details & updates draft reply.',
+                                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.warning,
+                                foregroundColor: Colors.black,
+                                visualDensity: VisualDensity.compact,
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              ),
+                              icon: const Icon(Icons.picture_as_pdf, size: 14),
+                              label: const Text('Generate PDF', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                              onPressed: () async {
+                                final sender = e.senderName ?? e.sender;
+                                final invoice = await InvoiceGenerateDialog.show(
+                                  context,
+                                  initialRecipient: sender.split('<')[0].replaceAll('"', '').trim(),
+                                  initialDescription: 'Live Musical Performance for ${sender.split('<')[0].replaceAll('"', '').trim()}',
+                                );
+                                if (invoice != null && mounted) {
+                                  final updatedDraft = '''Hi ${sender.split(' ')[0]},
+
+Thanks for having Moondyne! Please find our Tax Invoice #${invoice.invoiceNumber} attached for our live performance:
+
+========================================
+TAX INVOICE #${invoice.invoiceNumber}
+Band: ${invoice.bandName}
+ABN: ${invoice.bandAbn}
+Venue / Client: ${invoice.recipientName}
+Description: ${invoice.description}
+Total Amount Due: \$${invoice.amount.toStringAsFixed(2)} AUD
+Terms: ${invoice.paymentTerms}
+
+PAYMENT INSTRUCTIONS (DIRECT EFT TRANSFER):
+Bank: ${invoice.bankName}
+Account Name: ${invoice.accountName}
+BSB: ${invoice.bsb}
+Account Number: ${invoice.accountNumber}
+Reference: #${invoice.invoiceNumber}
+========================================
+
+The PDF Tax Invoice has been generated and is attached. Please let us know once payment has been processed.
+
+Best regards,
+Toby & Moondyne
+${invoice.contactEmail}''';
+                                  setState(() {
+                                    _draftController.text = updatedDraft;
+                                  });
+                                  final gmail = ref.read(gmailServiceProvider);
+                                  await gmail?.updateDraftText(e.id, updatedDraft);
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                   ] else if (_isStagePlotRequest) ...[
                     Container(

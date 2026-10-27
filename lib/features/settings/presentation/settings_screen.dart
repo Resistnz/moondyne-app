@@ -299,13 +299,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       children: [
                         Icon(Icons.auto_awesome, color: AppColors.primary, size: 18),
                         SizedBox(width: 8),
-                        Text('Google Gemini AI (OCR & Email Drafts)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                        Text('Google Gemini AI (OCR & Email Invoices)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                       ],
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Used for multimodal handwritten setlist photo recognition and smart email drafting.',
+                      'Powers handwritten setlist OCR, contextual email drafting, and automated ATO Tax Invoice generation.',
                       style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.security, size: 14, color: AppColors.accent),
+                              SizedBox(width: 6),
+                              Text('Key Storage: Hardware Keystore (AES-256 Encrypted)', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                            ],
+                          ),
+                          SizedBox(height: 3),
+                          Text('Active Model: Gemini 2.0 Flash (with automatic 1.5 Flash fallback)', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -324,7 +347,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         await storage.setGeminiApiKey(_geminiKeyController.text);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Gemini API key saved securely.')),
+                            const SnackBar(content: Text('Gemini API key saved to device encrypted keystore.')),
                           );
                         }
                       },

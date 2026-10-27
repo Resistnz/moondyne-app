@@ -45,11 +45,25 @@ class InvoiceData {
     this.notes,
   });
 }
-
 class InvoicePdfService {
   final SecureStorageService _storage;
 
   InvoicePdfService(this._storage);
+
+  SecureStorageService get storage => _storage;
+
+  /// Check if a generated invoice PDF file exists for a given invoice number
+  Future<File?> findExistingInvoicePdf(String invoiceNumber) async {
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final safeNum = invoiceNumber.replaceAll(RegExp(r'[^\w\-]'), '_');
+      final file = File('${tempDir.path}/invoices/Invoice_$safeNum.pdf');
+      if (await file.exists()) {
+        return file;
+      }
+    } catch (_) {}
+    return null;
+  }
 
   /// Load current default invoice details from persistent settings
   Future<InvoiceData> prepareInvoiceData({

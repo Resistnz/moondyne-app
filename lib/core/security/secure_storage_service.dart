@@ -34,6 +34,16 @@ class SecureStorageService {
     await _storage.write(key: AppConstants.keyGeminiApiKey, value: apiKey.trim());
   }
 
+  /// Gemini Model (defaults to gemini-2.0-flash)
+  Future<String> getGeminiModel() async {
+    final model = await _storage.read(key: AppConstants.keyGeminiModel);
+    return (model != null && model.trim().isNotEmpty) ? model.trim() : AppConstants.defaultGeminiModel;
+  }
+
+  Future<void> setGeminiModel(String model) async {
+    await _storage.write(key: AppConstants.keyGeminiModel, value: model.trim());
+  }
+
   /// Sync Server URL
   Future<String> getServerUrl() async {
     final url = await _storage.read(key: AppConstants.keyServerUrl);

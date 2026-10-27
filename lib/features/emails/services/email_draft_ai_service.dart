@@ -318,8 +318,9 @@ moondyne.band''';
 
     if (apiKey != null && apiKey.trim().isNotEmpty) {
       try {
-        final model = GenerativeModel(
-          model: 'gemini-1.5-flash',
+        final configuredModel = await _secureStorage.getGeminiModel();
+        var model = GenerativeModel(
+          model: configuredModel,
           apiKey: apiKey,
           generationConfig: GenerationConfig(
             temperature: 0.1,
@@ -352,7 +353,20 @@ $rawText
 """
 ''';
 
-        final response = await model.generateContent([Content.text(prompt)]);
+        GenerateContentResponse response;
+        try {
+          response = await model.generateContent([Content.text(prompt)]);
+        } catch (_) {
+          model = GenerativeModel(
+            model: 'gemini-1.5-flash',
+            apiKey: apiKey,
+            generationConfig: GenerationConfig(
+              temperature: 0.1,
+              responseMimeType: 'application/json',
+            ),
+          );
+          response = await model.generateContent([Content.text(prompt)]);
+        }
         final jsonText = response.text?.trim();
         if (jsonText != null && jsonText.isNotEmpty) {
           final decoded = jsonDecode(jsonText) as Map<String, dynamic>;

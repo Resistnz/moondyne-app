@@ -166,17 +166,7 @@ class PhotoRepository {
   }) async {
     final Map<String, PhotoFeedItem> mergedMap = {};
 
-    // 1. Fetch Google Drive photos if signed in (detects all hundreds of band photos on Drive!)
-    if (googleDriveService != null) {
-      try {
-        final driveItems = await googleDriveService!.fetchDrivePhotos(maxResults: 1000);
-        for (final item in driveItems) {
-          mergedMap[item.id] = item;
-        }
-      } catch (_) {}
-    }
-
-    // 2. Try companion sync server feed
+    // 1. Try companion sync server feed (proxies Immich with facial recognition, albums, and tags)
     try {
       final serverUrl = await _storage.getServerUrl();
       final token = await _storage.getServerAuthToken();
@@ -208,67 +198,75 @@ class PhotoRepository {
       }
     } catch (_) {}
 
-    // 3. Direct Immich fallback if user configured Immich
-    try {
-      final immichToken = await _storage.getImmichToken();
-      final immichUrl = await _storage.getImmichUrl();
-      final immichEmail = await _storage.getImmichUserEmail();
+    // 2. Direct Immich connection if user configured Immich credentials
+    if (mergedMap.isEmpty) {
+      try {
+        final immichToken = await _storage.getImmichToken();
+        final immichUrl = await _storage.getImmichUrl();
+        final immichEmail = await _storage.getImmichUserEmail();
 
-      if (immichToken != null && immichToken.isNotEmpty) {
-        final searchUri = Uri.parse('$immichUrl/api/search/metadata');
-        final res = await http.post(
-          searchUri,
-          headers: {
-            'x-api-key': immichToken,
-            'Authorization': 'Bearer $immichToken',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'page': 1,
-            'size': 500,
-            'type': ?type,
-            if (search != null && search.isNotEmpty) 'originalFileName': search,
-          }),
-        ).timeout(const Duration(seconds: 10));
+        if (immichToken != null && immichToken.isNotEmpty) {
+          final searchUri = Uri.parse('$immichUrl/api/search/metadata');
+          final res = await http.post(
+            searchUri,
+            headers: {
+              'x-api-key': immichToken,
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: jsonEncode({
+              'page': page,
+              'size': 100,
+              if (type != null && type.isNotEmpty) 'type': type,
+            }),
+          ).timeout(const Duration(seconds: 8));
 
-        final body = res.body.trim();
-        if (res.statusCode == 200 && (body.startsWith('{') || body.startsWith('['))) {
-          final data = jsonDecode(body);
-          final itemsJson = (data['assets'] != null && data['assets']['items'] is List)
-              ? data['assets']['items'] as List<dynamic>
-              : (data is List ? data : []);
+          if (res.statusCode == 200) {
+            final data = jsonDecode(res.body);
+            final assetsObj = data['assets'] as Map<String, dynamic>? ?? {};
+            final itemsJson = assetsObj['items'] as List<dynamic>? ?? [];
 
-          for (final item in itemsJson) {
-            final m = item as Map<String, dynamic>;
-            final id = m['id'] as String? ?? '';
-            final assetType = m['type'] as String? ?? 'IMAGE';
-            final fileName = m['originalFileName'] as String? ?? 'media_$id.jpg';
-            final size = (m['originalFileSize'] as num?)?.toInt() ?? 0;
-            final createdAt = DateTime.tryParse(m['fileCreatedAt'] as String? ?? '') ?? DateTime.now();
-            final duration = m['duration'] as String?;
+            for (final item in itemsJson) {
+              final m = item as Map<String, dynamic>;
+              final id = m['id'] as String? ?? '';
+              final assetType = m['type'] as String? ?? 'IMAGE';
+              final fileName = m['originalFileName'] as String? ?? 'media_$id.jpg';
+              final size = (m['originalFileSize'] as num?)?.toInt() ?? 0;
+              final createdAt = DateTime.tryParse(m['fileCreatedAt'] as String? ?? '') ?? DateTime.now();
+              final duration = m['duration'] as String?;
 
-            final feedItem = PhotoFeedItem(
-              id: id,
-              fileName: fileName,
-              originalName: fileName,
-              fileSize: size,
-              mimeType: assetType == 'VIDEO' ? 'video/mp4' : 'image/jpeg',
-              type: assetType,
-              duration: duration,
-              uploadedBy: immichEmail ?? 'Immich Vault',
-              uploadedAt: createdAt,
-              tags: [],
-              thumbnailUrl: '$immichUrl/api/assets/$id/thumbnail?size=thumbnail',
-              previewUrl: '$immichUrl/api/assets/$id/thumbnail?size=preview',
-              downloadUrl: '$immichUrl/api/assets/$id/original',
-              source: 'immich',
-            );
-            mergedMap[id] = feedItem;
+              final feedItem = PhotoFeedItem(
+                id: id,
+                fileName: fileName,
+                originalName: fileName,
+                fileSize: size,
+                mimeType: assetType == 'VIDEO' ? 'video/mp4' : 'image/jpeg',
+                type: assetType,
+                duration: duration,
+                uploadedBy: immichEmail ?? 'Immich Vault',
+                uploadedAt: createdAt,
+                tags: [],
+                thumbnailUrl: '$immichUrl/api/assets/$id/thumbnail?size=thumbnail',
+                previewUrl: '$immichUrl/api/assets/$id/thumbnail?size=preview',
+                downloadUrl: '$immichUrl/api/assets/$id/original',
+                source: 'immich',
+              );
+              mergedMap[id] = feedItem;
+            }
           }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
 
+    // 3. Google Drive fallback if Immich returned no photos or is unreachable
+    if (mergedMap.isEmpty && googleDriveService != null) {
+      try {
+        final driveItems = await googleDriveService!.fetchDrivePhotos(maxResults: 1000);
+        for (final item in driveItems) {
+          mergedMap[item.id] = item;
+        }
+      } catch (_) {}
+    }
     // 4. Local SQLite table fallback/merge
     try {
       final local = await getAllPhotos();

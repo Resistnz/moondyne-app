@@ -20,10 +20,16 @@ It manages song repertoire, gigs, handwritten setlist scanning via Multimodal LL
 
 ---
 
-## 3. LLM Strategy: Handwritten Setlist OCR & Email Auto-Drafting
+## 3. LLM Strategy: Gemini 2.0 Flash OCR, Email Drafting & Auto-Invoicing
+
+### Where LLM Keys & Credentials Live
+- **Mobile Devices**: Google Gemini API key is stored in the device's hardware-backed keystore using `flutter_secure_storage` (Android Keystore / iOS Keychain) under the key `moondyne_gemini_api_key`.
+- **Management UI**: Enter or update the API key anytime inside the app under **Settings -> Google Gemini AI (OCR & Email Invoices)**.
+- **Security**: The key is stored encrypted with AES-256 and never transmitted to third parties or saved to git.
+- **Model Selection**: Defaults to the newest **`gemini-2.0-flash`** (Google's flagship ultra-fast multimodal model). If quota or regional restrictions are ever encountered, the app automatically falls back to `gemini-1.5-flash`. Because requests are infrequent (~once a week for gig invoices and setlists), usage stays well within Google's free tier.
 
 ### A. Handwritten Setlist Photo OCR
-- **Model**: `gemini-1.5-flash` (or `gemini-2.0-flash-exp`)
+- **Model**: `gemini-2.0-flash` (with automated fallback to `gemini-1.5-flash`)
 - **Input**: Raw JPEG image bytes captured via phone camera or picked from gallery.
 - **System Prompt**: Enforces structured JSON output without markdown quotes:
   ```json
@@ -39,16 +45,18 @@ It manages song repertoire, gigs, handwritten setlist scanning via Multimodal LL
 - **Fuzzy Catalog Matching**: The app cross-references extracted titles against the local Drift `Songs` table using `SongRepository.findSongByFuzzyTitle()`. Matched titles display a verified badge, auto-link to repertoire metadata, and increment `timesPlayed`.
 - **Review Workflow**: Interactive drag-and-drop reordering allows band members to fix titles, add missing tunes, and 1-tap save the setlist directly to an upcoming or past gig.
 
-### B. Contextual Email Auto-Drafting
-- **Trigger**: When Gmail sync detects a new inquiry email, `EmailDraftAiService` runs.
-- **Context Injection**: Injects band parameters:
-  - Band Identity: Moondyne (Original/Rock Cover band, Perth/Fremantle WA)
-  - Key Contacts: Toby & band
-  - Standard Performance Fees: $500–$1,200
-  - Live Calendar Check: Automatically inspects upcoming gig dates in `GigRepository` to verify availability.
-- **Safety Mechanism**: The draft is saved in Drift with `draftStatus: 'pending_review'`.
-- **User Alert**: Triggers a local notification: `"AI Draft Ready for Review - Tap to review & send"`.
-- **Approval Sheet**: Opens `EmailDraftSheet` displaying the original message and editable draft. The user can tweak, regenerate, or 1-tap send via the Gmail API.
+### B. Automated Incoming Email Tax Invoice Generation
+When venue managers or clients email requesting an invoice:
+1. **Intake & Intent Detection**: `GmailService` scans incoming emails and `EmailDraftAiService` classifies the intent (`EmailActionType.invoiceRequest`), extracting venue name and fee amounts.
+2. **Headless PDF Compilation**: `InvoicePdfService` automatically prepares the ATO-compliant Tax Invoice data using persistent band settings (Band Name, ABN, Bank Account, BSB, Payment Terms) and compiles the official A4 PDF Tax Invoice.
+3. **Autoincrementing Counter**: `incrementInvoiceNextNumber()` automatically increments the invoice counter (e.g. `INV-0042`) so numbers are always consecutive.
+4. **Financial Treasury Logging**: Automatically records the pending invoice in the Drift `finances` table with the invoice number and file path, syncing to all band members.
+5. **AI Email Draft Generation**: Updates the email draft reply with the official Tax Invoice header, line items, EFT banking transfer instructions, and notes that the PDF has been generated.
+6. **One-Tap Review & Send**: A local notification alerts band members. Opening `EmailDraftSheet` displays the green "Tax Invoice Ready" badge, enabling instant PDF sharing or 1-tap email sending via Gmail API.
+
+### C. Contextual Email Auto-Drafting & Stage Plots
+- **Stage Plot Requests**: Automatically drafts a reply with Moondyne's 4-piece rock setup, channel patch list, monitor mix requests, and links to the high-res stage plot PDF.
+- **Booking Inquiries**: Creates an urgent task on the band task board and generates a personalized acknowledgment without canned commitments.
 
 ---
 
@@ -103,7 +111,15 @@ pm2 save
 - `GET /api/photos/feed`: Searchable photo feed (`?gigId=...&venue=...&search=...`)
 - `GET /api/photos/asset/:id/thumbnail`: Cached thumbnail proxy
 - `GET /api/photos/asset/:id/original`: Pristine full-resolution download for social media posting
-- `GET /api/photos/config` & `POST /api/photos/config`: Immich server connection and API key management
+### Immich Photo Vault & Google Drive Architecture
+- **Primary Catalog**: The Immich server (`http://152.67.103.169:2283`) is the single source of truth for the Moondyne photo vault.
+- **Google Drive Ingestion**: The Immich server mounts and ingests the band's master Google Drive archive directly on the host server.
+- **Key Capabilities**: We use Immich because it provides:
+  - **AI Facial Recognition**: Automatic clustering of band members across hundreds of gig photos.
+  - **Metadata & Smart Tagging**: Tagging by venue (`#venue:mojo`), gig ID (`#gig:123`), date, and uploader.
+  - **Optimized Previews**: Immich generates lightweight 1440p previews (`size=preview`) that allow instant crisp viewing on mobile devices without pulling 20MB raw files.
+- **Zero-Bloat Mobile Cache**: Mobile devices stream the 1440p previews and store them in an OS-reclaimable volatile temp directory (`moondyne_temp_photos`) bounded to a maximum of 150MB with automatic FIFO pruning.
+- **Companion Proxy**: The companion sync server (`http://152.67.103.169:3001/api/photos/*`) proxies Immich with pagination up to 1,000 items so the full archive is searchable from the mobile app.
 
 ---
 

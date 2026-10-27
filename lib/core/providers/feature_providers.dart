@@ -107,6 +107,7 @@ final gmailServiceProvider = Provider<GmailService?>((ref) {
   final notifications = ref.watch(notificationServiceProvider);
   final taskRepo = ref.watch(taskRepositoryProvider);
   final financeRepo = ref.watch(financeRepositoryProvider);
+  final invoicePdfService = ref.watch(invoicePdfServiceProvider);
   if (dbAsync.value == null || aiService == null) return null;
   return GmailService(
     dbAsync.value!,
@@ -114,6 +115,7 @@ final gmailServiceProvider = Provider<GmailService?>((ref) {
     notifications,
     taskRepo: taskRepo,
     financeRepo: financeRepo,
+    invoicePdfService: invoicePdfService,
   );
 });
 

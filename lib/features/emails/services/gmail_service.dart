@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/notifications/notification_service.dart';
 import '../../finances/data/finance_repository.dart';
+import '../../finances/services/invoice_pdf_service.dart';
 import '../../tasks/data/task_repository.dart';
 import 'email_draft_ai_service.dart';
 
@@ -16,6 +17,7 @@ class GmailService {
   final NotificationService _notifications;
   final TaskRepository? taskRepo;
   final FinanceRepository? financeRepo;
+  final InvoicePdfService? invoicePdfService;
   final _uuid = const Uuid();
 
   final GoogleSignIn _googleSignIn = GoogleSignIn(
@@ -35,6 +37,7 @@ class GmailService {
     this._notifications, {
     this.taskRepo,
     this.financeRepo,
+    this.invoicePdfService,
   });
 
   GoogleSignInAccount? get currentUser => _currentUser;
@@ -119,7 +122,64 @@ class GmailService {
           bodyText: bodyText,
         );
 
-        final draftStatus = analysis.autoDraftReply != null
+        String? finalDraftReply = analysis.autoDraftReply;
+        String actionTitle = analysis.actionTitle;
+        String actionDescription = analysis.actionDescription;
+        String? generatedInvoiceNumber;
+        String? generatedPdfPath;
+
+        // Automatically compile official ATO Tax Invoice PDF if requested
+        if (analysis.actionType == EmailActionType.invoiceRequest && invoicePdfService != null) {
+          try {
+            final venue = analysis.invoiceVenue ?? senderName;
+            final amount = analysis.invoiceAmount ?? 600.0;
+            final invoiceData = await invoicePdfService!.prepareInvoiceData(
+              recipientName: venue,
+              recipientEmail: sender.contains('<') ? sender.split('<')[1].replaceAll('>', '').trim() : sender,
+              description: 'Live Musical Performance at $venue',
+              amount: amount,
+            );
+            generatedInvoiceNumber = invoiceData.invoiceNumber;
+            final pdfFile = await invoicePdfService!.generateInvoicePdf(invoiceData);
+            generatedPdfPath = pdfFile.path;
+            await invoicePdfService!.storage.incrementInvoiceNextNumber();
+
+            // Construct authoritative draft referencing compiled invoice PDF
+            finalDraftReply = '''Hi ${senderName.split(' ')[0]},
+
+Thanks for having Moondyne! Please find our Tax Invoice #${invoiceData.invoiceNumber} details below for our live performance:
+
+========================================
+TAX INVOICE #${invoiceData.invoiceNumber}
+Band: ${invoiceData.bandName}
+ABN: ${invoiceData.bandAbn}
+Venue / Client: ${invoiceData.recipientName}
+Description: ${invoiceData.description}
+Total Amount Due: \$${invoiceData.amount.toStringAsFixed(2)} AUD
+Terms: ${invoiceData.paymentTerms}
+
+PAYMENT INSTRUCTIONS (DIRECT EFT TRANSFER):
+Bank: ${invoiceData.bankName}
+Account Name: ${invoiceData.accountName}
+BSB: ${invoiceData.bsb}
+Account Number: ${invoiceData.accountNumber}
+Reference: #${invoiceData.invoiceNumber}
+========================================
+
+The official ATO-compliant Tax Invoice PDF has been automatically generated and is ready to attach. Please let us know once payment has been processed.
+
+Best regards,
+Toby & Moondyne
+${invoiceData.contactEmail}''';
+
+            actionTitle = 'Tax Invoice #$generatedInvoiceNumber: $venue';
+            actionDescription = 'ATO Tax Invoice #$generatedInvoiceNumber automatically generated (\$${amount.toStringAsFixed(0)}). Tap to review & send.';
+          } catch (_) {
+            // Keep analysis defaults if background PDF generation fails
+          }
+        }
+
+        final draftStatus = finalDraftReply != null
             ? 'pending_review'
             : (analysis.requiresTask ? 'needs_action' : 'none');
 
@@ -134,7 +194,7 @@ class GmailService {
                 bodyText: bodyText,
                 receivedAt: date,
                 isReplied: const Value(false),
-                autoDraftReply: Value(analysis.autoDraftReply),
+                autoDraftReply: Value(finalDraftReply),
                 draftStatus: Value(draftStatus),
                 updatedAt: Value(DateTime.now()),
               ),
@@ -143,8 +203,8 @@ class GmailService {
         // If the email demands action, create an urgent task for the band
         if (analysis.requiresTask && taskRepo != null) {
           await taskRepo!.addTask(
-            title: analysis.actionTitle,
-            description: '${analysis.actionDescription}\nFrom: $senderName ($sender)\nSubject: $subject',
+            title: actionTitle,
+            description: '$actionDescription\nFrom: $senderName ($sender)\nSubject: $subject',
             priority: 'urgent',
             status: 'todo',
             dueDate: DateTime.now().add(const Duration(days: 1)),
@@ -154,13 +214,17 @@ class GmailService {
         // If an invoice is requested, log the invoice draft into the finance treasury
         if (analysis.actionType == EmailActionType.invoiceRequest && financeRepo != null) {
           await financeRepo!.addRecord(
-            title: 'Invoice: ${analysis.invoiceVenue ?? senderName}',
+            title: generatedInvoiceNumber != null
+                ? 'Invoice #$generatedInvoiceNumber: ${analysis.invoiceVenue ?? senderName}'
+                : 'Invoice: ${analysis.invoiceVenue ?? senderName}',
             type: 'income',
             amount: analysis.invoiceAmount ?? 600.0,
             date: DateTime.now(),
             category: 'Gig',
             invoiceStatus: 'pending',
-            notes: 'Tax invoice requested by $senderName ($sender) for performance.',
+            invoiceNumber: generatedInvoiceNumber,
+            invoiceUrl: generatedPdfPath,
+            notes: 'Tax invoice automatically generated from email request by $senderName ($sender). PDF: ${generatedPdfPath ?? "Pending"}',
           );
         }
 

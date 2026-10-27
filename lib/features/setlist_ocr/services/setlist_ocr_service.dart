@@ -55,9 +55,11 @@ class SetlistOcrService {
       return _generateDemoParsedSetlist();
     }
 
+    final configuredModel = await _secureStorage.getGeminiModel();
+
     try {
-      final model = GenerativeModel(
-        model: 'gemini-1.5-flash',
+      var model = GenerativeModel(
+        model: configuredModel,
         apiKey: apiKey,
         generationConfig: GenerationConfig(
           responseMimeType: 'application/json',
@@ -85,7 +87,20 @@ Output a JSON array of objects conforming exactly to this structure:
         DataPart(mimeType, imageBytes),
       ]);
 
-      final response = await model.generateContent([content]);
+      GenerateContentResponse response;
+      try {
+        response = await model.generateContent([content]);
+      } catch (_) {
+        model = GenerativeModel(
+          model: 'gemini-1.5-flash',
+          apiKey: apiKey,
+          generationConfig: GenerationConfig(
+            responseMimeType: 'application/json',
+            temperature: 0.1,
+          ),
+        );
+        response = await model.generateContent([content]);
+      }
       final responseText = response.text;
 
       if (responseText == null || responseText.isEmpty) {

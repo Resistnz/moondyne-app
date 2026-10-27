@@ -95,6 +95,11 @@ void main() {
       expect(await pdfFile.exists(), true);
       expect(await pdfFile.length(), greaterThan(1000)); // Non-empty valid PDF bytes
       expect(pdfFile.path.endsWith('.pdf'), true);
+
+      // Verify findExistingInvoicePdf detects the compiled file
+      final found = await pdfService.findExistingInvoicePdf('MD-1001');
+      expect(found, isNotNull);
+      expect(found!.path, pdfFile.path);
     });
   });
 }
