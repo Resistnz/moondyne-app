@@ -40,18 +40,20 @@ const photoStorage = multer.diskStorage({
 
 const upload = multer({
   storage: photoStorage,
-  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB per photo for uncompressed social/stage shots
+  limits: { fileSize: 100 * 1024 * 1024 }, // 100MB per file
 });
 
 // Immich Configuration
 interface ImmichConfig {
   immichUrl: string;
   apiKey: string;
+  userEmail?: string;
 }
 
 let immichConfig: ImmichConfig = {
   immichUrl: process.env.IMMICH_URL || 'http://152.67.103.169:2283',
   apiKey: process.env.IMMICH_API_KEY || '',
+  userEmail: '',
 };
 
 function loadImmichConfig() {
@@ -61,7 +63,7 @@ function loadImmichConfig() {
       const parsed = JSON.parse(raw);
       immichConfig = { ...immichConfig, ...parsed };
       console.log(
-        `[Moondyne Sync Server] Immich config loaded: Target ${immichConfig.immichUrl}, KeyConfigured: ${Boolean(immichConfig.apiKey)}`
+        `[Moondyne Sync Server] Immich config loaded: Target ${immichConfig.immichUrl}, User: ${immichConfig.userEmail || 'none'}, KeyConfigured: ${Boolean(immichConfig.apiKey)}`
       );
     }
   } catch (err) {
@@ -98,6 +100,8 @@ interface BandPhoto {
   originalName: string;
   fileSize: number;
   mimeType: string;
+  type?: 'IMAGE' | 'VIDEO';
+  duration?: string | null;
   uploadedBy: string;
   uploadedAt: string;
   tags: string[];
@@ -126,6 +130,10 @@ const store: SyncStore = {
   photos: new Map(),
   tombstones: new Map(),
 };
+
+// In-memory indexed cache of Immich assets (lightweight metadata only - never bloats devices)
+let immichAssetsCache: BandPhoto[] = [];
+let lastImmichSyncTimestamp = 0;
 
 function saveStore() {
   try {
@@ -183,7 +191,6 @@ function isTombstoned(table: string, id: string, itemUpdatedAt?: string): boolea
   if (tombTime >= itemTime) {
     return true; // Still deleted
   }
-  // Record was re-created or restored with a newer timestamp
   store.tombstones.delete(`${table}_${id}`);
   return false;
 }
@@ -195,7 +202,6 @@ function deleteRecord(table: string, id: string, deletedAt: string) {
   if (table === 'tasks') store.tasks.delete(id);
   else if (table === 'gigs') {
     store.gigs.delete(id);
-    // Cascade delete setlist items for this gig
     for (const [sId, s] of store.setlists) {
       if (s.gigId === id) {
         store.setlists.delete(sId);
@@ -217,6 +223,7 @@ function deleteRecord(table: string, id: string, deletedAt: string) {
       }
     }
     store.photos.delete(id);
+    immichAssetsCache = immichAssetsCache.filter((a) => a.id !== id && a.immichAssetId !== id);
   }
 
   store.tombstones.set(`${table}_${id}`, { id, table, deletedAt });
@@ -236,7 +243,7 @@ function broadcast(payload: any) {
   }
 }
 
-// Simple Bearer / Token Authentication Middleware
+// Bearer / Token Authentication Middleware
 function authMiddleware(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   if (!authHeader) {
@@ -251,7 +258,17 @@ function authMiddleware(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-// Forward photo to Immich server if configured
+// Helper: Get headers for Immich API calls
+function getImmichHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (immichConfig.apiKey) {
+    headers['x-api-key'] = immichConfig.apiKey;
+    headers['Authorization'] = `Bearer ${immichConfig.apiKey}`;
+  }
+  return headers;
+}
+
+// Forward newly uploaded photo to Immich server
 async function forwardToImmich(
   filePath: string,
   originalName: string,
@@ -273,9 +290,7 @@ async function forwardToImmich(
     const immichEndpoint = `${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets`;
     const res = await fetch(immichEndpoint, {
       method: 'POST',
-      headers: {
-        'x-api-key': immichConfig.apiKey,
-      },
+      headers: getImmichHeaders(),
       body: form,
     });
 
@@ -290,7 +305,7 @@ async function forwardToImmich(
             method: 'PUT',
             headers: {
               'Content-Type': 'application/json',
-              'x-api-key': immichConfig.apiKey,
+              ...getImmichHeaders(),
             },
             body: JSON.stringify({
               description: tags.join(' '),
@@ -310,6 +325,142 @@ async function forwardToImmich(
   }
 }
 
+// Fetch and index all existing assets from Immich
+async function syncImmichLibrary(): Promise<number> {
+  if (!immichConfig.apiKey) {
+    return 0;
+  }
+
+  try {
+    const baseUrl = immichConfig.immichUrl.replace(/\/+$/, '');
+    console.log(`[Moondyne Sync Server] Querying Immich library at ${baseUrl}...`);
+
+    let rawAssets: any[] = [];
+
+    // Method 1: Search metadata endpoint
+    try {
+      const searchRes = await fetch(`${baseUrl}/api/search/metadata`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getImmichHeaders(),
+        },
+        body: JSON.stringify({
+          take: 1000,
+          order: 'desc',
+          withExif: true,
+        }),
+      });
+
+      if (searchRes.ok) {
+        const data: any = await searchRes.json();
+        if (data.assets?.items && Array.isArray(data.assets.items)) {
+          rawAssets = data.assets.items;
+        } else if (Array.isArray(data)) {
+          rawAssets = data;
+        }
+      }
+    } catch (e) {
+      console.warn('[Moondyne Sync Server] Method 1 (search/metadata) failed, trying fallback...');
+    }
+
+    // Method 2: Direct /api/assets fallback
+    if (rawAssets.length === 0) {
+      try {
+        const assetsRes = await fetch(`${baseUrl}/api/assets`, {
+          headers: getImmichHeaders(),
+        });
+        if (assetsRes.ok) {
+          const data: any = await assetsRes.json();
+          if (Array.isArray(data)) {
+            rawAssets = data;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (rawAssets.length > 0) {
+      const mapped: BandPhoto[] = [];
+
+      for (const item of rawAssets) {
+        if (!item || !item.id) continue;
+
+        // Parse venue, gigId, and tags from description and tags array
+        const desc = (item.exifInfo?.description || item.description || '') as string;
+        const tags: string[] = [];
+
+        if (Array.isArray(item.tags)) {
+          for (const t of item.tags) {
+            if (t && t.name) tags.push(`#${t.name.replace(/^#/, '')}`);
+          }
+        }
+
+        // Extract hashtag tokens from description
+        const hashtagMatches = desc.match(/#\w+(:[\w-]+)?/g) || [];
+        for (const m of hashtagMatches) {
+          if (!tags.includes(m)) tags.push(m);
+        }
+
+        // Extract gigId
+        let gigId: string | null = null;
+        const gigTag = tags.find((t) => t.startsWith('#gig:'));
+        if (gigTag) {
+          gigId = gigTag.replace('#gig:', '');
+        }
+
+        // Extract venue
+        let venue: string | null = null;
+        const venueTag = tags.find((t) => t.startsWith('#venue:'));
+        if (venueTag) {
+          venue = venueTag.replace('#venue:', '').replace(/_/g, ' ');
+        } else if (item.exifInfo?.city) {
+          venue = item.exifInfo.city;
+        }
+
+        // Extract uploader
+        let uploader = 'Band';
+        const byTag = tags.find((t) => t.startsWith('#by:'));
+        if (byTag) {
+          uploader = byTag.replace('#by:', '');
+        } else if (item.owner?.name) {
+          uploader = item.owner.name;
+        }
+
+        mapped.push({
+          id: `immich_${item.id}`,
+          immichAssetId: item.id,
+          fileName: item.originalFileName || `asset_${item.id}.jpg`,
+          originalName: item.originalFileName || `photo_${item.id.substring(0, 8)}`,
+          fileSize: (item.exifInfo?.fileSizeInByte as number) || 0,
+          mimeType: item.type === 'VIDEO' ? 'video/mp4' : 'image/jpeg',
+          type: item.type === 'VIDEO' ? 'VIDEO' : 'IMAGE',
+          duration: item.duration,
+          uploadedBy: uploader,
+          uploadedAt: item.fileCreatedAt || item.createdAt || new Date().toISOString(),
+          tags,
+          gigId,
+          venue,
+          serverUpdatedAt: new Date().toISOString(),
+        });
+      }
+
+      immichAssetsCache = mapped;
+      lastImmichSyncTimestamp = Date.now();
+      console.log(`[Moondyne Sync Server] Successfully indexed ${mapped.length} assets from Immich!`);
+      return mapped.length;
+    }
+  } catch (err) {
+    console.error('[Moondyne Sync Server] Error syncing Immich library:', err);
+  }
+
+  return 0;
+}
+
+// Initial Immich library sync on server boot if key is configured
+if (immichConfig.apiKey) {
+  syncImmichLibrary();
+}
+
 // Health Check
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({
@@ -324,11 +475,14 @@ app.get('/api/health', (req: Request, res: Response) => {
       setlists: store.setlists.size,
       members: store.members.size,
       photos: store.photos.size,
+      immichAssets: immichAssetsCache.length,
       tombstones: store.tombstones.size,
     },
     immich: {
       url: immichConfig.immichUrl,
+      userEmail: immichConfig.userEmail || null,
       hasApiKey: Boolean(immichConfig.apiKey),
+      indexedCount: immichAssetsCache.length,
     },
     timestamp: new Date().toISOString(),
   });
@@ -359,7 +513,7 @@ app.post('/api/webhooks/gmail', (req: Request, res: Response) => {
   }
 });
 
-// Push endpoint: Mobile phone sends new, updated, or deleted records
+// Push endpoint
 app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
   const {
     tasks,
@@ -381,7 +535,6 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
   const nowIso = new Date().toISOString();
   let updatedCount = 0;
 
-  // 1. Process deletions FIRST
   if (Array.isArray(deletedTasks)) {
     for (const id of deletedTasks) {
       deleteRecord('tasks', id, nowIso);
@@ -433,7 +586,6 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
     }
   }
 
-  // 2. Process upserts
   if (Array.isArray(tasks)) {
     for (const t of tasks) {
       if (t.id && !isTombstoned('tasks', t.id, t.updatedAt)) {
@@ -526,7 +678,7 @@ app.delete('/api/sync/:table/:id', authMiddleware, (req: Request, res: Response)
   res.json({ success: true, table, id });
 });
 
-// Pull endpoint: Mobile phone requests records changed or deleted since a timestamp
+// Pull endpoint
 app.get('/api/sync/pull', authMiddleware, (req: Request, res: Response) => {
   const sinceStr = req.query.since as string;
   const sinceDate = sinceStr ? new Date(sinceStr).getTime() : 0;
@@ -551,7 +703,6 @@ app.get('/api/sync/pull', authMiddleware, (req: Request, res: Response) => {
     finances: filterRecent(store.finances),
     setlists: filterRecent(store.setlists),
     members: filterRecent(store.members),
-    photos: filterRecent(store.photos),
     deleted: {
       tasks: tombstonesSince.filter((t) => t.table === 'tasks').map((t) => t.id),
       gigs: tombstonesSince.filter((t) => t.table === 'gigs').map((t) => t.id),
@@ -565,10 +716,104 @@ app.get('/api/sync/pull', authMiddleware, (req: Request, res: Response) => {
   });
 });
 
-// ==================== PHOTO MANAGEMENT ENDPOINTS ====================
+// ==================== PHOTO & VIDEO MANAGEMENT ENDPOINTS ====================
+
+// Immich Account Authentication (Email & Password Login)
+app.post('/api/photos/immich-login', authMiddleware, async (req: Request, res: Response) => {
+  const { email, password, immichUrl } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password required' });
+  }
+
+  const targetUrl = (immichUrl || immichConfig.immichUrl || 'http://152.67.103.169:2283').replace(/\/+$/, '');
+
+  try {
+    console.log(`[Moondyne Sync Server] Attempting Immich login for ${email} at ${targetUrl}...`);
+
+    const loginRes = await fetch(`${targetUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), password }),
+    });
+
+    if (!loginRes.ok) {
+      const err = await loginRes.json().catch(() => ({ message: 'Invalid credentials' }));
+      return res.status(loginRes.status).json({
+        error: err.message || 'Immich login failed. Check email & password.',
+      });
+    }
+
+    const loginData: any = await loginRes.json();
+    const token = loginData.accessToken;
+
+    if (!token) {
+      return res.status(500).json({ error: 'No access token received from Immich' });
+    }
+
+    let finalApiKey = token;
+
+    // Try creating a dedicated permanent API key for BandHQ
+    try {
+      const keyRes = await fetch(`${targetUrl}/api/api-keys`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ name: 'Moondyne BandHQ Sync' }),
+      });
+
+      if (keyRes.ok) {
+        const keyData: any = await keyRes.json();
+        if (keyData.secret) {
+          finalApiKey = keyData.secret;
+          console.log('[Moondyne Sync Server] Created dedicated Immich API Key!');
+        }
+      }
+    } catch (_) {}
+
+    immichConfig.immichUrl = targetUrl;
+    immichConfig.apiKey = finalApiKey;
+    immichConfig.userEmail = email.trim();
+    saveImmichConfig();
+
+    // Trigger library sync in background
+    const indexedCount = await syncImmichLibrary();
+
+    broadcast({
+      event: 'PHOTO_UPDATE',
+      action: 'LOGIN_SUCCESS',
+      userEmail: email,
+      count: indexedCount,
+      timestamp: new Date().toISOString(),
+    });
+
+    res.json({
+      success: true,
+      message: `Connected to Immich as ${email}`,
+      userEmail: email,
+      immichUrl: targetUrl,
+      totalAssets: indexedCount,
+    });
+  } catch (err: any) {
+    console.error('[Moondyne Sync Server] Immich login exception:', err);
+    res.status(500).json({ error: `Connection error: ${err.message || String(err)}` });
+  }
+});
+
+// Force library re-sync
+app.post('/api/photos/sync-immich', authMiddleware, async (req: Request, res: Response) => {
+  const count = await syncImmichLibrary();
+  res.json({
+    success: true,
+    totalAssets: count,
+    timestamp: new Date().toISOString(),
+  });
+});
 
 // Multi-file photo upload with automatic gig tagging and Immich background sync
-app.post('/api/photos/upload', authMiddleware, upload.array('photos', 30), async (req: Request, res: Response) => {
+app.post('/api/photos/upload', authMiddleware, upload.array('photos', 50), async (req: Request, res: Response) => {
   try {
     const files = req.files as Express.Multer.File[];
     if (!files || files.length === 0) {
@@ -615,6 +860,8 @@ app.post('/api/photos/upload', authMiddleware, upload.array('photos', 30), async
         console.error('[Moondyne Sync Server] Immich sync error:', err);
       }
 
+      const isVideo = file.mimetype.startsWith('video/');
+
       const photoRecord: BandPhoto = {
         id: photoId,
         gigId: gigId || null,
@@ -624,6 +871,7 @@ app.post('/api/photos/upload', authMiddleware, upload.array('photos', 30), async
         originalName: file.originalname,
         fileSize: file.size,
         mimeType: file.mimetype,
+        type: isVideo ? 'VIDEO' : 'IMAGE',
         uploadedBy,
         uploadedAt: nowIso,
         tags: parsedTags,
@@ -637,7 +885,11 @@ app.post('/api/photos/upload', authMiddleware, upload.array('photos', 30), async
 
     saveStore();
 
-    // Broadcast instant update to all connected band members
+    // Trigger quick background index so Immich cache reflects new assets
+    if (immichConfig.apiKey) {
+      setTimeout(() => syncImmichLibrary(), 2000);
+    }
+
     broadcast({
       event: 'PHOTO_UPDATE',
       action: 'UPLOAD',
@@ -657,27 +909,63 @@ app.post('/api/photos/upload', authMiddleware, upload.array('photos', 30), async
   }
 });
 
-// Photo feed with searchable tags, gig filtering, and venue search
-app.get('/api/photos/feed', authMiddleware, (req: Request, res: Response) => {
-  const { gigId, venue, search, tag } = req.query as {
+// Paginated on-demand photo feed (ZERO storage on phone - lightweight JSON only)
+app.get('/api/photos/feed', authMiddleware, async (req: Request, res: Response) => {
+  const { gigId, venue, search, tag, page = '1', limit = '30', type } = req.query as {
     gigId?: string;
     venue?: string;
     search?: string;
     tag?: string;
+    page?: string;
+    limit?: string;
+    type?: string;
   };
 
-  let list = Array.from(store.photos.values()).filter((p) => !isTombstoned('photos', p.id, p.serverUpdatedAt));
+  // Auto-sync Immich library if empty or if 5 minutes have passed
+  if (immichConfig.apiKey && (immichAssetsCache.length === 0 || Date.now() - lastImmichSyncTimestamp > 300000)) {
+    await syncImmichLibrary();
+  }
+
+  // Combine Immich assets and local uploads
+  const combinedMap = new Map<string, BandPhoto>();
+
+  for (const asset of immichAssetsCache) {
+    combinedMap.set(asset.id, asset);
+  }
+
+  for (const [id, photo] of store.photos) {
+    if (!isTombstoned('photos', id, photo.serverUpdatedAt)) {
+      // Don't duplicate if already in Immich cache with matching asset ID
+      if (photo.immichAssetId && combinedMap.has(`immich_${photo.immichAssetId}`)) {
+        continue;
+      }
+      combinedMap.set(id, photo);
+    }
+  }
+
+  let list = Array.from(combinedMap.values());
+
+  if (type) {
+    list = list.filter((p) => p.type === type);
+  }
 
   if (gigId) {
-    list = list.filter((p) => p.gigId === gigId);
+    list = list.filter((p) => p.gigId === gigId || (Array.isArray(p.tags) && p.tags.includes(`#gig:${gigId}`)));
   }
+
   if (venue) {
     const vLower = venue.toLowerCase();
-    list = list.filter((p) => p.venue && p.venue.toLowerCase().includes(vLower));
+    list = list.filter(
+      (p) =>
+        (p.venue && p.venue.toLowerCase().includes(vLower)) ||
+        (Array.isArray(p.tags) && p.tags.some((t) => t.toLowerCase().includes(vLower)))
+    );
   }
+
   if (tag) {
     list = list.filter((p) => Array.isArray(p.tags) && p.tags.includes(tag));
   }
+
   if (search) {
     const q = search.toLowerCase();
     list = list.filter((p) => {
@@ -685,43 +973,63 @@ app.get('/api/photos/feed', authMiddleware, (req: Request, res: Response) => {
         (p.venue && p.venue.toLowerCase().includes(q)) ||
         (p.uploadedBy && p.uploadedBy.toLowerCase().includes(q)) ||
         (p.originalName && p.originalName.toLowerCase().includes(q)) ||
+        (p.fileName && p.fileName.toLowerCase().includes(q)) ||
         (Array.isArray(p.tags) && p.tags.some((t: string) => t.toLowerCase().includes(q)))
       );
     });
   }
 
-  // Sort by newest uploads first
-  list.sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
+  // Sort descending by creation date
+  list.sort((a, b) => new Date(b.uploadedAt || 0).getTime() - new Date(a.uploadedAt || 0).getTime());
+
+  const pageNum = Math.max(1, parseInt(page, 10) || 1);
+  const pageSize = Math.max(1, Math.min(100, parseInt(limit, 10) || 30));
+  const startIndex = (pageNum - 1) * pageSize;
+  const paginated = list.slice(startIndex, startIndex + pageSize);
 
   res.json({
     success: true,
     total: list.length,
-    photos: list,
+    page: pageNum,
+    limit: pageSize,
+    totalPages: Math.ceil(list.length / pageSize),
+    hasImmichConnected: Boolean(immichConfig.apiKey),
+    userEmail: immichConfig.userEmail || null,
+    photos: paginated,
   });
 });
 
-// Get photo thumbnail (streamed with cache header)
+// Stream photo/video thumbnail on-demand
 app.get('/api/photos/asset/:id/thumbnail', authMiddleware, async (req: Request, res: Response) => {
   const { id } = req.params;
-  const photo = store.photos.get(id);
-  if (!photo) {
-    return res.status(404).json({ error: 'Photo not found' });
+
+  // Check if it's an Immich-prefixed ID
+  let immichAssetId: string | null = null;
+  if (id.startsWith('immich_')) {
+    immichAssetId = id.replace('immich_', '');
   }
 
-  // If local file exists, serve it directly with caching
-  const localPath = path.join(PHOTOS_DIR, photo.fileName);
-  if (fs.existsSync(localPath)) {
-    res.setHeader('Content-Type', photo.mimeType || 'image/jpeg');
-    res.setHeader('Cache-Control', 'public, max-age=604800'); // Cache for 7 days
-    return fs.createReadStream(localPath).pipe(res);
+  const localPhoto = store.photos.get(id);
+  if (localPhoto?.immichAssetId) {
+    immichAssetId = localPhoto.immichAssetId;
   }
 
-  // If not local but has Immich asset ID, stream from Immich
-  if (photo.immichAssetId && immichConfig.apiKey) {
+  // Serve from local disk if available
+  if (localPhoto && localPhoto.fileName) {
+    const localPath = path.join(PHOTOS_DIR, localPhoto.fileName);
+    if (fs.existsSync(localPath)) {
+      res.setHeader('Content-Type', localPhoto.mimeType || 'image/jpeg');
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+      return fs.createReadStream(localPath).pipe(res);
+    }
+  }
+
+  // Stream from Immich proxy
+  if (immichAssetId && immichConfig.apiKey) {
     try {
-      const immichThumbnailUrl = `${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets/${photo.immichAssetId}/thumbnail?size=thumbnail`;
+      const immichThumbnailUrl = `${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets/${immichAssetId}/thumbnail?size=thumbnail`;
       const immichRes = await fetch(immichThumbnailUrl, {
-        headers: { 'x-api-key': immichConfig.apiKey },
+        headers: getImmichHeaders(),
       });
       if (immichRes.ok && immichRes.body) {
         res.setHeader('Content-Type', immichRes.headers.get('content-type') || 'image/jpeg');
@@ -734,33 +1042,43 @@ app.get('/api/photos/asset/:id/thumbnail', authMiddleware, async (req: Request, 
     }
   }
 
-  res.status(404).json({ error: 'Image file not found on server' });
+  res.status(404).json({ error: 'Thumbnail not found' });
 });
 
-// Get full-resolution original for crisp social media posting and downloads
+// Stream full-resolution original on-demand (only when user taps "Share to Socials" or "Download")
 app.get('/api/photos/asset/:id/original', authMiddleware, async (req: Request, res: Response) => {
   const { id } = req.params;
-  const photo = store.photos.get(id);
-  if (!photo) {
-    return res.status(404).json({ error: 'Photo not found' });
+
+  let immichAssetId: string | null = null;
+  if (id.startsWith('immich_')) {
+    immichAssetId = id.replace('immich_', '');
   }
 
-  const localPath = path.join(PHOTOS_DIR, photo.fileName);
-  if (fs.existsSync(localPath)) {
-    res.setHeader('Content-Type', photo.mimeType || 'image/jpeg');
-    res.setHeader('Content-Disposition', `inline; filename="${photo.originalName || photo.fileName}"`);
-    return fs.createReadStream(localPath).pipe(res);
+  const localPhoto = store.photos.get(id);
+  if (localPhoto?.immichAssetId) {
+    immichAssetId = localPhoto.immichAssetId;
   }
 
-  if (photo.immichAssetId && immichConfig.apiKey) {
+  // Serve from local disk if present
+  if (localPhoto && localPhoto.fileName) {
+    const localPath = path.join(PHOTOS_DIR, localPhoto.fileName);
+    if (fs.existsSync(localPath)) {
+      res.setHeader('Content-Type', localPhoto.mimeType || 'image/jpeg');
+      res.setHeader('Content-Disposition', `inline; filename="${localPhoto.originalName || localPhoto.fileName}"`);
+      return fs.createReadStream(localPath).pipe(res);
+    }
+  }
+
+  // Stream full-res original from Immich proxy
+  if (immichAssetId && immichConfig.apiKey) {
     try {
-      const immichOriginalUrl = `${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets/${photo.immichAssetId}/original`;
+      const immichOriginalUrl = `${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets/${immichAssetId}/original`;
       const immichRes = await fetch(immichOriginalUrl, {
-        headers: { 'x-api-key': immichConfig.apiKey },
+        headers: getImmichHeaders(),
       });
       if (immichRes.ok && immichRes.body) {
-        res.setHeader('Content-Type', immichRes.headers.get('content-type') || photo.mimeType || 'image/jpeg');
-        res.setHeader('Content-Disposition', `attachment; filename="${photo.originalName || photo.fileName}"`);
+        res.setHeader('Content-Type', immichRes.headers.get('content-type') || 'image/jpeg');
+        res.setHeader('Content-Disposition', `inline; filename="photo_${immichAssetId}.jpg"`);
         const arrayBuffer = await immichRes.arrayBuffer();
         return res.send(Buffer.from(arrayBuffer));
       }
@@ -769,24 +1087,32 @@ app.get('/api/photos/asset/:id/original', authMiddleware, async (req: Request, r
     }
   }
 
-  res.status(404).json({ error: 'Original image file not found' });
+  res.status(404).json({ error: 'Original asset not found' });
 });
 
 // Delete photo
 app.delete('/api/photos/asset/:id', authMiddleware, async (req: Request, res: Response) => {
   const { id } = req.params;
-  const photo = store.photos.get(id);
   const nowIso = new Date().toISOString();
 
-  if (photo && photo.immichAssetId && immichConfig.apiKey) {
+  let immichAssetId: string | null = null;
+  if (id.startsWith('immich_')) {
+    immichAssetId = id.replace('immich_', '');
+  }
+  const photo = store.photos.get(id);
+  if (photo?.immichAssetId) {
+    immichAssetId = photo.immichAssetId;
+  }
+
+  if (immichAssetId && immichConfig.apiKey) {
     try {
       await fetch(`${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': immichConfig.apiKey,
+          ...getImmichHeaders(),
         },
-        body: JSON.stringify({ ids: [photo.immichAssetId] }),
+        body: JSON.stringify({ ids: [immichAssetId] }),
       });
     } catch (_) {}
   }
@@ -804,7 +1130,7 @@ app.delete('/api/photos/asset/:id', authMiddleware, async (req: Request, res: Re
   res.json({ success: true, id });
 });
 
-// Immich Configuration Endpoint: View and configure connection & API key
+// Immich Configuration Endpoint: View current status
 app.get('/api/photos/config', authMiddleware, async (req: Request, res: Response) => {
   let connectionStatus = 'disconnected';
   let serverVersion = null;
@@ -824,43 +1150,37 @@ app.get('/api/photos/config', authMiddleware, async (req: Request, res: Response
   res.json({
     immichUrl: immichConfig.immichUrl,
     hasApiKey: Boolean(immichConfig.apiKey),
+    userEmail: immichConfig.userEmail || null,
     connectionStatus,
     serverVersion,
-    totalPhotos: store.photos.size,
+    totalLocalPhotos: store.photos.size,
+    totalImmichAssets: immichAssetsCache.length,
   });
 });
 
+// Set Immich config directly
 app.post('/api/photos/config', authMiddleware, async (req: Request, res: Response) => {
-  const { immichUrl, apiKey } = req.body;
+  const { immichUrl, apiKey, userEmail } = req.body;
   if (immichUrl) {
     immichConfig.immichUrl = immichUrl.trim();
   }
   if (typeof apiKey === 'string') {
     immichConfig.apiKey = apiKey.trim();
   }
+  if (typeof userEmail === 'string') {
+    immichConfig.userEmail = userEmail.trim();
+  }
   saveImmichConfig();
 
-  // Test connection
-  let connectionStatus = 'unknown';
-  let serverVersion = null;
-  try {
-    const vRes = await fetch(`${immichConfig.immichUrl.replace(/\/+$/, '')}/api/server/version`, {
-      signal: AbortSignal.timeout(3000),
-    });
-    if (vRes.ok) {
-      connectionStatus = 'connected';
-      serverVersion = await vRes.json();
-    }
-  } catch (_) {
-    connectionStatus = 'unreachable';
+  if (immichConfig.apiKey) {
+    syncImmichLibrary();
   }
 
   res.json({
     success: true,
     immichUrl: immichConfig.immichUrl,
     hasApiKey: Boolean(immichConfig.apiKey),
-    connectionStatus,
-    serverVersion,
+    userEmail: immichConfig.userEmail || null,
   });
 });
 

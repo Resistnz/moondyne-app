@@ -11,6 +11,7 @@ class FinanceEntryDialog extends ConsumerStatefulWidget {
   final double? initialAmount;
   final String? initialCategory;
   final String? initialGigId;
+  final String? initialInvoiceStatus;
   final Finance? existingFinance;
 
   const FinanceEntryDialog({
@@ -20,6 +21,7 @@ class FinanceEntryDialog extends ConsumerStatefulWidget {
     this.initialAmount,
     this.initialCategory,
     this.initialGigId,
+    this.initialInvoiceStatus,
     this.existingFinance,
   });
 
@@ -38,7 +40,7 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
   late String _type;
   late String _category;
   late DateTime _date;
-  String _invoiceStatus = 'pending';
+  late String _invoiceStatus;
 
   final List<String> _categories = [
     'Gig',
@@ -66,10 +68,20 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
     _invoiceUrlController = TextEditingController(text: f?.invoiceUrl ?? '');
     _notesController = TextEditingController(text: f?.notes ?? '');
 
-    _type = f?.type ?? widget.initialType ?? 'income';
+    final rawType = f?.type ?? widget.initialType ?? 'income';
+    if (rawType == 'invoice') {
+      _type = 'income';
+      _invoiceStatus = f?.invoiceStatus ?? 'pending';
+    } else if (rawType == 'bill') {
+      _type = 'expense';
+      _invoiceStatus = f?.invoiceStatus ?? 'need_to_pay';
+    } else {
+      _type = rawType;
+      _invoiceStatus = f?.invoiceStatus ?? widget.initialInvoiceStatus ?? 'paid';
+    }
+
     _category = f?.category ?? widget.initialCategory ?? 'Gig';
     _date = f?.date ?? DateTime.now();
-    _invoiceStatus = f?.invoiceStatus ?? (_type == 'bill' ? 'need_to_pay' : 'pending');
   }
 
   @override
@@ -112,24 +124,12 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                // Type Selector: 4 types
-                Column(
+                // Type Selector: Income (Up arrow) vs Expense (Down arrow)
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        _buildTypeOption('Income', 'income', AppColors.success),
-                        const SizedBox(width: 8),
-                        _buildTypeOption('Expense', 'expense', AppColors.error),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        _buildTypeOption('Invoice', 'invoice', AppColors.warning),
-                        const SizedBox(width: 8),
-                        _buildTypeOption('Bill', 'bill', const Color(0xFFF97316)),
-                      ],
-                    ),
+                    _buildTypeOption('Income', 'income', AppColors.success, Icons.arrow_upward),
+                    const SizedBox(width: 8),
+                    _buildTypeOption('Expense', 'expense', AppColors.error, Icons.arrow_downward),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -185,52 +185,62 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                     child: Text(DateFormat('d MMMM yyyy').format(_date)),
                   ),
                 ),
-                // If Invoice or Bill: Invoice Number, Status, Cloud Link
-                if (_type == 'invoice' || _type == 'bill') ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: _invoiceNumController,
-                          decoration: InputDecoration(
-                            labelText: _type == 'invoice' ? 'Invoice # (e.g. MD-2026-05)' : 'Bill / Ref # (e.g. PH-882)',
+                const SizedBox(height: 12),
+                // Payment Status & Optional Invoice/Ref #
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('status_$_type'),
+                        initialValue: _type == 'income'
+                            ? (_invoiceStatus == 'need_to_pay' ? 'pending' : _invoiceStatus)
+                            : (_invoiceStatus == 'pending' ? 'need_to_pay' : _invoiceStatus),
+                        decoration: InputDecoration(
+                          labelText: 'Status',
+                          prefixIcon: Icon(
+                            _invoiceStatus == 'paid'
+                                ? Icons.check_circle_outline
+                                : (_type == 'income' ? Icons.schedule : Icons.error_outline),
+                            size: 18,
+                            color: _invoiceStatus == 'paid'
+                                ? AppColors.success
+                                : (_type == 'income' ? AppColors.warning : const Color(0xFFF97316)),
                           ),
                         ),
+                        items: _type == 'income'
+                            ? const [
+                                DropdownMenuItem(value: 'paid', child: Text('Received (Paid)')),
+                                DropdownMenuItem(value: 'pending', child: Text('Pending (Owed)')),
+                                DropdownMenuItem(value: 'overdue', child: Text('Overdue')),
+                              ]
+                            : const [
+                                DropdownMenuItem(value: 'paid', child: Text('Paid')),
+                                DropdownMenuItem(value: 'need_to_pay', child: Text('Need to Pay')),
+                              ],
+                        onChanged: (val) {
+                          if (val != null) setState(() => _invoiceStatus = val);
+                        },
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _type == 'bill'
-                              ? (_invoiceStatus == 'paid' ? 'paid' : 'need_to_pay')
-                              : (_invoiceStatus == 'paid' ? 'paid' : 'pending'),
-                          decoration: const InputDecoration(labelText: 'Status'),
-                          items: _type == 'bill'
-                              ? const [
-                                  DropdownMenuItem(value: 'need_to_pay', child: Text('Need to Pay')),
-                                  DropdownMenuItem(value: 'paid', child: Text('Paid')),
-                                ]
-                              : const [
-                                  DropdownMenuItem(value: 'pending', child: Text('Pending (Owed)')),
-                                  DropdownMenuItem(value: 'paid', child: Text('Paid (Received)')),
-                                  DropdownMenuItem(value: 'overdue', child: Text('Overdue')),
-                                ],
-                          onChanged: (val) {
-                            if (val != null) setState(() => _invoiceStatus = val);
-                          },
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _invoiceNumController,
+                        decoration: InputDecoration(
+                          labelText: _type == 'income' ? 'Invoice # (opt)' : 'Ref # (opt)',
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _invoiceUrlController,
-                    decoration: const InputDecoration(
-                      labelText: 'Invoice / PDF Cloud Link (Optional)',
-                      hintText: 'https://drive.google.com/...',
                     ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _invoiceUrlController,
+                  decoration: const InputDecoration(
+                    labelText: 'Document / Cloud Link (Optional)',
+                    hintText: 'https://drive.google.com/...',
                   ),
-                ],
+                ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _notesController,
@@ -288,7 +298,7 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                                 category: Value(_category),
                                 date: Value(_date),
                                 invoiceNumber: Value(_invoiceNumController.text.trim()),
-                                invoiceStatus: Value((_type == 'invoice' || _type == 'bill') ? _invoiceStatus : null),
+                                invoiceStatus: Value(_invoiceStatus),
                                 invoiceUrl: Value(_invoiceUrlController.text.trim()),
                                 notes: Value(_notesController.text.trim()),
                               ),
@@ -302,7 +312,7 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                               date: _date,
                               gigId: widget.initialGigId,
                               invoiceNumber: _invoiceNumController.text.trim(),
-                              invoiceStatus: (_type == 'invoice' || _type == 'bill') ? _invoiceStatus : null,
+                              invoiceStatus: _invoiceStatus,
                               invoiceUrl: _invoiceUrlController.text.trim(),
                               notes: _notesController.text.trim(),
                               recordedBy: activeMember,
@@ -326,21 +336,47 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
     );
   }
 
-  Widget _buildTypeOption(String label, String value, Color color) {
+  Widget _buildTypeOption(String label, String value, Color color, IconData icon) {
     final isSelected = _type == value;
     return Expanded(
-      child: ChoiceChip(
-        label: Center(child: Text(label)),
-        selected: isSelected,
-        selectedColor: color.withValues(alpha: 0.25),
-        labelStyle: TextStyle(
-          color: isSelected ? color : AppColors.textMuted,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        ),
-        side: BorderSide(color: isSelected ? color : AppColors.border),
-        onSelected: (selected) {
-          if (selected) setState(() => _type = value);
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () {
+          setState(() {
+            _type = value;
+            if (_type == 'income' && _invoiceStatus == 'need_to_pay') {
+              _invoiceStatus = 'pending';
+            } else if (_type == 'expense' && _invoiceStatus == 'pending') {
+              _invoiceStatus = 'need_to_pay';
+            }
+          });
         },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: isSelected ? color.withValues(alpha: 0.18) : AppColors.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected ? color : AppColors.border,
+              width: isSelected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: isSelected ? color : AppColors.textMuted),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  color: isSelected ? color : AppColors.textMuted,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
 
 class PhotoUploadSheet extends ConsumerStatefulWidget {
@@ -232,7 +231,6 @@ class _PhotoUploadSheetState extends ConsumerState<PhotoUploadSheet> {
                 itemCount: _selectedFiles.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
-                  final file = _selectedFiles[index];
                   return Stack(
                     children: [
                       ClipRRect(

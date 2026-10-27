@@ -2,11 +2,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../data/photo_repository.dart';
 
 class PhotoViewerScreen extends ConsumerStatefulWidget {
-  final GigPhoto photo;
+  final PhotoFeedItem photo;
   final VoidCallback? onDeleted;
 
   const PhotoViewerScreen({
@@ -25,30 +25,13 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
   File? _cachedFile;
   String? _statusMessage;
 
-  @override
-  void initState() {
-    super.initState();
-    _checkLocalFile();
-  }
-
-  Future<void> _checkLocalFile() async {
-    if (widget.photo.localFilePath != null) {
-      final f = File(widget.photo.localFilePath!);
-      if (await f.exists()) {
-        setState(() {
-          _cachedFile = f;
-        });
-      }
-    }
-  }
-
   Future<void> _handleShare() async {
     final repo = ref.read(photoRepositoryProvider);
     if (repo == null) return;
 
     setState(() {
       _isSharing = true;
-      _statusMessage = 'Preparing full-res...';
+      _statusMessage = 'Preparing original...';
     });
 
     final success = await repo.shareToSocials(widget.photo);
@@ -70,19 +53,23 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
       _statusMessage = 'Downloading original...';
     });
 
-    final file = await repo.downloadFullResOriginal(widget.photo);
+    final file = await repo.downloadToTempCache(
+      widget.photo.id,
+      widget.photo.fileName,
+      mimeType: widget.photo.mimeType,
+    );
 
     if (mounted) {
       setState(() {
         _isDownloading = false;
         _cachedFile = file;
-        _statusMessage = file != null ? 'Saved full-res' : 'Download failed';
+        _statusMessage = file != null ? 'Downloaded to cache' : 'Download failed';
       });
 
       if (file != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Original full-res saved locally'),
+            content: Text('Original downloaded'),
             backgroundColor: AppColors.primary,
             duration: Duration(seconds: 2),
           ),
@@ -133,7 +120,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
       backgroundColor: Colors.black,
       body: Stack(
         children: [
-          // Pinch-to-zoom interactive image viewer
+          // Pinch-to-zoom interactive viewer
           Center(
             child: InteractiveViewer(
               minScale: 0.8,
@@ -147,6 +134,20 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                   : _buildFallbackViewer(photo),
             ),
           ),
+
+          // Video indicator badge in center if video
+          if (photo.isVideo)
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.black45,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white70, width: 2),
+                ),
+                child: const Icon(Icons.play_arrow, size: 48, color: Colors.white),
+              ),
+            ),
 
           // Top Header Bar
           Positioned(
@@ -180,7 +181,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          photo.venue ?? photo.originalName ?? 'Stage Photo',
+                          photo.venue ?? photo.originalName,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 16,
@@ -189,14 +190,13 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        if (photo.gigDate != null)
-                          Text(
-                            '${photo.gigDate!.day}/${photo.gigDate!.month}/${photo.gigDate!.year} • ${photo.uploadedBy}',
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 12,
-                            ),
+                        Text(
+                          '${photo.uploadedAt.day}/${photo.uploadedAt.month}/${photo.uploadedAt.year} • ${photo.uploadedBy}${photo.isVideo ? " • Video" : ""}',
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
                           ),
+                        ),
                       ],
                     ),
                   ),
@@ -316,7 +316,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
     );
   }
 
-  Widget _buildFallbackViewer(GigPhoto photo) {
+  Widget _buildFallbackViewer(PhotoFeedItem photo) {
     return FutureBuilder<String>(
       future: ref.read(photoRepositoryProvider)?.getThumbnailUrl(photo.id),
       builder: (context, snapshot) {
@@ -327,7 +327,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
         }
         final url = snapshot.data!;
         return FutureBuilder<String?>(
-          future: ref.read(secureStorageProvider).getServerToken(),
+          future: ref.read(secureStorageProvider).getServerAuthToken(),
           builder: (context, tokenSnap) {
             final token = tokenSnap.data ?? '';
             return Image.network(

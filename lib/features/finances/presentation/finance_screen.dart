@@ -87,7 +87,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           children: [
                             Expanded(
                               child: _buildMetric(
-                                Icons.arrow_downward,
+                                Icons.arrow_upward,
                                 'Income',
                                 '\$${summary.totalIncome.toStringAsFixed(2)}',
                                 AppColors.success,
@@ -96,7 +96,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                             Container(width: 1, height: 32, color: AppColors.border),
                             Expanded(
                               child: _buildMetric(
-                                Icons.arrow_upward,
+                                Icons.arrow_downward,
                                 'Expenses',
                                 '\$${summary.totalExpenses.toStringAsFixed(2)}',
                                 AppColors.error,
@@ -108,7 +108,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           const SizedBox(height: 12),
                           InkWell(
                             borderRadius: BorderRadius.circular(8),
-                            onTap: () => setState(() => _selectedTab = 1),
+                            onTap: () => setState(() => _selectedTab = 3),
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
@@ -136,7 +136,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           const SizedBox(height: 8),
                           InkWell(
                             borderRadius: BorderRadius.circular(8),
-                            onTap: () => setState(() => _selectedTab = 2),
+                            onTap: () => setState(() => _selectedTab = 3),
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
@@ -174,21 +174,33 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             TreasuryChartsWidget(records: recordsAsync.value ?? []),
             const SizedBox(height: 12),
 
-            // Tab Filters: All vs Owed vs Bills
-            Row(
-              children: [
-                Expanded(
-                  child: _buildFilterTab('All', 0),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _buildFilterTab('Owed', 1),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: _buildFilterTab('Bills', 2),
-                ),
-              ],
+            // Tab Filters: All vs Income vs Expenses (with optional Pending)
+            summaryAsync.maybeWhen(
+              data: (summary) {
+                final hasPending = (summary.owedToBandCount + summary.needToPayCount) > 0;
+                return Row(
+                  children: [
+                    Expanded(child: _buildFilterTab('All', 0)),
+                    const SizedBox(width: 6),
+                    Expanded(child: _buildFilterTab('Income', 1)),
+                    const SizedBox(width: 6),
+                    Expanded(child: _buildFilterTab('Expenses', 2)),
+                    if (hasPending) ...[
+                      const SizedBox(width: 6),
+                      Expanded(child: _buildFilterTab('Pending', 3)),
+                    ],
+                  ],
+                );
+              },
+              orElse: () => Row(
+                children: [
+                  Expanded(child: _buildFilterTab('All', 0)),
+                  const SizedBox(width: 6),
+                  Expanded(child: _buildFilterTab('Income', 1)),
+                  const SizedBox(width: 6),
+                  Expanded(child: _buildFilterTab('Expenses', 2)),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
 
@@ -196,10 +208,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             recordsAsync.when(
               data: (records) {
                 final filtered = records.where((r) {
+                  final isIncome = r.type == 'income' || r.type == 'invoice';
+                  final isPaid = r.invoiceStatus == 'paid' || r.invoiceStatus == null;
                   if (_selectedTab == 1) {
-                    return r.type == 'invoice' && r.invoiceStatus != 'paid';
+                    return isIncome;
                   } else if (_selectedTab == 2) {
-                    return (r.type == 'bill' && r.invoiceStatus != 'paid') || r.invoiceStatus == 'need_to_pay';
+                    return !isIncome;
+                  } else if (_selectedTab == 3) {
+                    return !isPaid;
                   }
                   return true;
                 }).toList();
@@ -355,25 +371,21 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   }
 
   Widget _buildRecordCard(BuildContext context, Finance item) {
-    final isIncome = item.type == 'income';
-    final isInvoice = item.type == 'invoice';
-    final isBill = item.type == 'bill';
-    final isPaid = item.invoiceStatus == 'paid';
+    final isIncome = item.type == 'income' || item.type == 'invoice';
+    final isPaid = item.invoiceStatus == 'paid' || item.invoiceStatus == null;
+    final isPending = !isPaid;
+    final hasStatusOrDetails = item.invoiceStatus != null ||
+        (item.invoiceNumber != null && item.invoiceNumber!.isNotEmpty) ||
+        (item.invoiceUrl != null && item.invoiceUrl!.isNotEmpty);
 
     Color color;
     IconData icon;
     if (isIncome) {
-      color = AppColors.success;
-      icon = Icons.arrow_downward;
-    } else if (isInvoice) {
-      color = isPaid ? AppColors.success : AppColors.warning;
-      icon = Icons.receipt_long;
-    } else if (isBill) {
-      color = isPaid ? AppColors.textMuted : const Color(0xFFF97316);
-      icon = Icons.payment;
+      color = isPending ? AppColors.warning : AppColors.success;
+      icon = Icons.arrow_upward; // UP arrow is income
     } else {
-      color = AppColors.error;
-      icon = Icons.arrow_upward;
+      color = isPending ? const Color(0xFFF97316) : AppColors.error;
+      icon = Icons.arrow_downward; // DOWN arrow is expenditure
     }
 
     return Card(
@@ -435,7 +447,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        '${isIncome || isInvoice ? "+" : "-"}\$${item.amount.toStringAsFixed(2)}',
+                        '${isIncome ? "+" : "-"}\$${item.amount.toStringAsFixed(2)}',
                         style: TextStyle(
                           color: color,
                           fontWeight: FontWeight.w800,
@@ -448,14 +460,15 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                   ),
                 ],
               ),
-              if (isInvoice || isBill) ...[
+              if (hasStatusOrDetails) ...[
                 const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Row(
                       children: [
-                        _buildStatusBadge(context, item),
+                        if (item.invoiceStatus != null)
+                          _buildStatusBadge(context, item),
                         if (item.invoiceNumber != null && item.invoiceNumber!.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Text(item.invoiceNumber!, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
@@ -464,17 +477,17 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                     ),
                     Row(
                       children: [
-                        if (!isPaid)
+                        if (isPending)
                           TextButton.icon(
                             style: TextButton.styleFrom(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              foregroundColor: isInvoice ? AppColors.warning : const Color(0xFFF97316),
+                              foregroundColor: isIncome ? AppColors.warning : const Color(0xFFF97316),
                             ),
                             icon: const Icon(Icons.check_circle_outline, size: 14),
                             label: Text(
-                              isInvoice ? 'Mark as Paid' : 'Pay / Settle',
+                              isIncome ? 'Mark Received' : 'Mark Paid',
                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                             ),
                             onPressed: () async {
@@ -483,7 +496,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(isInvoice ? 'Invoice marked as paid!' : 'Bill marked as paid!'),
+                                    content: Text(isIncome ? 'Income marked as received!' : 'Expense marked as paid!'),
                                     backgroundColor: AppColors.success,
                                     duration: const Duration(seconds: 2),
                                   ),
@@ -529,27 +542,26 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   }
 
   Widget _buildStatusBadge(BuildContext context, Finance item) {
-    final isInvoice = item.type == 'invoice';
+    final isIncome = item.type == 'income' || item.type == 'invoice';
     final isPaid = item.invoiceStatus == 'paid';
 
     String label;
     Color badgeColor;
     IconData badgeIcon;
 
-    if (isInvoice) {
+    if (isIncome) {
       if (isPaid) {
-        label = 'PAID (RECEIVED)';
+        label = 'RECEIVED';
         badgeColor = AppColors.success;
         badgeIcon = Icons.check_circle;
       } else {
-        label = 'OWED TO BAND';
+        label = 'OWED';
         badgeColor = AppColors.warning;
         badgeIcon = Icons.schedule;
       }
     } else {
-      // Bill / Payable
       if (isPaid) {
-        label = 'PAID (SETTLED)';
+        label = 'PAID';
         badgeColor = AppColors.success;
         badgeIcon = Icons.check_circle;
       } else {

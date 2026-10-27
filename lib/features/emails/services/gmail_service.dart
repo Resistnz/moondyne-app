@@ -155,7 +155,7 @@ class GmailService {
         if (analysis.actionType == EmailActionType.invoiceRequest && financeRepo != null) {
           await financeRepo!.addRecord(
             title: 'Invoice: ${analysis.invoiceVenue ?? senderName}',
-            type: 'invoice',
+            type: 'income',
             amount: analysis.invoiceAmount ?? 600.0,
             date: DateTime.now(),
             category: 'Gig',

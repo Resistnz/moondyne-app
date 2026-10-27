@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
 import '../../finances/presentation/finance_entry_dialog.dart';
+import '../../photos/data/photo_repository.dart';
 import '../../photos/presentation/photo_upload_sheet.dart';
 import '../../photos/presentation/photo_viewer_screen.dart';
 import '../../setlist_ocr/presentation/setlist_scanner_screen.dart';
@@ -325,7 +326,8 @@ class GigDetailScreen extends ConsumerWidget {
                             context: context,
                             builder: (_) => FinanceEntryDialog(
                               initialTitle: 'Invoice: ${gig.title}',
-                              initialType: 'invoice',
+                              initialType: 'income',
+                              initialInvoiceStatus: 'pending',
                               initialAmount: gig.payAmount,
                               initialCategory: 'Gig',
                               initialGigId: gig.id,
@@ -510,7 +512,9 @@ class GigDetailScreen extends ConsumerWidget {
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => PhotoViewerScreen(photo: p),
+                                      builder: (_) => PhotoViewerScreen(
+                                        photo: PhotoFeedItem.fromGigPhoto(p, venue: gig.venueName, gigTitle: gig.title),
+                                      ),
                                     ),
                                   );
                                 },
@@ -659,7 +663,8 @@ class GigDetailScreen extends ConsumerWidget {
                   context: context,
                   builder: (_) => FinanceEntryDialog(
                     initialTitle: 'Invoice: ${gig.title}',
-                    initialType: 'invoice',
+                    initialType: 'income',
+                    initialInvoiceStatus: 'pending',
                     initialAmount: gig.payAmount,
                     initialCategory: 'Gig',
                     initialGigId: gig.id,

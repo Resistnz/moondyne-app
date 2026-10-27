@@ -48,33 +48,24 @@ class FinanceRepository {
       int needToPayCount = 0;
 
       for (final f in records) {
-        final isPaid = f.invoiceStatus == 'paid';
-        final isNeedToPay = f.invoiceStatus == 'need_to_pay' || (f.type == 'bill' && !isPaid);
+        final isIncome = f.type == 'income' || f.type == 'invoice';
+        final isPaid = f.invoiceStatus == 'paid' || f.invoiceStatus == null;
+        final isPending = !isPaid;
 
-        if (f.type == 'income') {
-          income += f.amount;
-        } else if (f.type == 'expense') {
-          if (isNeedToPay) {
-            needToPayTotal += f.amount;
-            needToPayCount += 1;
-          } else {
-            expense += f.amount;
-          }
-        } else if (f.type == 'invoice') {
-          // Receivables: Money owed to band (e.g. venue gig invoice)
-          if (isPaid) {
-            income += f.amount;
-          } else {
+        if (isIncome) {
+          if (isPending) {
             owedToBandTotal += f.amount;
             owedToBandCount += 1;
-          }
-        } else if (f.type == 'bill') {
-          // Payables: Money band owes to others (e.g. photographer, sound tech)
-          if (isPaid) {
-            expense += f.amount;
           } else {
+            income += f.amount;
+          }
+        } else {
+          // Expense
+          if (isPending) {
             needToPayTotal += f.amount;
             needToPayCount += 1;
+          } else {
+            expense += f.amount;
           }
         }
       }
@@ -93,7 +84,7 @@ class FinanceRepository {
 
   Future<String> addRecord({
     required String title,
-    required String type, // 'income', 'expense', 'invoice', 'bill'
+    required String type, // 'income', 'expense'
     required double amount,
     required DateTime date,
     required String category,
@@ -105,15 +96,16 @@ class FinanceRepository {
     String? recordedBy,
   }) async {
     final id = 'fin_${_uuid.v4()}';
-    final defaultStatus = type == 'invoice'
+    final normalizedType = (type == 'invoice') ? 'income' : (type == 'bill' ? 'expense' : type);
+    final defaultStatus = (type == 'invoice' || (normalizedType == 'income' && invoiceStatus == 'pending'))
         ? 'pending'
-        : (type == 'bill' ? 'need_to_pay' : null);
+        : ((type == 'bill' || (normalizedType == 'expense' && invoiceStatus == 'need_to_pay')) ? 'need_to_pay' : null);
 
     await _db.into(_db.finances).insert(
           FinancesCompanion.insert(
             id: id,
             title: title.trim(),
-            type: type,
+            type: normalizedType,
             amount: amount,
             date: date,
             category: category,
@@ -132,12 +124,23 @@ class FinanceRepository {
   }
 
   Future<void> updateRecord(FinancesCompanion record) async {
-    await (_db.update(_db.finances)..where((t) => t.id.equals(record.id.value))).write(
-      record.copyWith(
-        updatedAt: Value(DateTime.now()),
-        syncStatus: const Value('pending'),
-      ),
-    );
+    final rawType = record.type.present ? record.type.value : null;
+    final normalizedType = rawType != null
+        ? ((rawType == 'invoice') ? 'income' : (rawType == 'bill' ? 'expense' : rawType))
+        : null;
+
+    final updated = normalizedType != null
+        ? record.copyWith(
+            type: Value(normalizedType),
+            updatedAt: Value(DateTime.now()),
+            syncStatus: const Value('pending'),
+          )
+        : record.copyWith(
+            updatedAt: Value(DateTime.now()),
+            syncStatus: const Value('pending'),
+          );
+
+    await (_db.update(_db.finances)..where((t) => t.id.equals(record.id.value))).write(updated);
     onDataChanged?.call();
   }
 
