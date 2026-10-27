@@ -102,7 +102,7 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isEditing ? 'Edit Financial Record' : 'Record Transaction / Invoice',
+                      isEditing ? 'Edit Record' : 'New Record',
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     IconButton(
@@ -117,17 +117,17 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                   children: [
                     Row(
                       children: [
-                        _buildTypeOption('Income (Received)', 'income', AppColors.success),
+                        _buildTypeOption('Income', 'income', AppColors.success),
                         const SizedBox(width: 8),
-                        _buildTypeOption('Expense (Paid)', 'expense', AppColors.error),
+                        _buildTypeOption('Expense', 'expense', AppColors.error),
                       ],
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        _buildTypeOption('Gig Invoice (Owed)', 'invoice', AppColors.warning),
+                        _buildTypeOption('Invoice', 'invoice', AppColors.warning),
                         const SizedBox(width: 8),
-                        _buildTypeOption('Need to Pay (Bill)', 'bill', const Color(0xFFF97316)),
+                        _buildTypeOption('Bill', 'bill', const Color(0xFFF97316)),
                       ],
                     ),
                   ],
@@ -135,14 +135,8 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _titleController,
-                  decoration: InputDecoration(
-                    labelText: _type == 'invoice'
-                        ? 'Invoice Title (e.g. Indi Bar Performance)'
-                        : (_type == 'bill'
-                            ? 'Bill Title (e.g. Liam Photography / Sound Tech)'
-                            : 'Description / Title *'),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter a title' : null,
+                  decoration: const InputDecoration(labelText: 'Title'),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter title' : null,
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -152,7 +146,7 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                         controller: _amountController,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         decoration: const InputDecoration(
-                          labelText: 'Amount (\$ AUD) *',
+                          labelText: 'Amount',
                           prefixText: '\$ ',
                         ),
                         validator: (v) => (double.tryParse(v ?? '') == null) ? 'Enter valid amount' : null,

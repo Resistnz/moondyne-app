@@ -81,7 +81,7 @@ class _SongEditDialogState extends ConsumerState<SongEditDialog> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isEditing ? 'Edit Repertoire Song' : 'Add Song to Repertoire',
+                      isEditing ? 'Edit Song' : 'Add Song',
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     IconButton(
@@ -96,7 +96,7 @@ class _SongEditDialogState extends ConsumerState<SongEditDialog> {
                   children: [
                     Expanded(
                       child: ChoiceChip(
-                        label: const Center(child: Text('Original (Moondyne)')),
+                        label: const Center(child: Text('Original')),
                         selected: !_isCover,
                         selectedColor: AppColors.originalBadge.withValues(alpha: 0.25),
                         labelStyle: TextStyle(
@@ -118,7 +118,7 @@ class _SongEditDialogState extends ConsumerState<SongEditDialog> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: ChoiceChip(
-                        label: const Center(child: Text('Cover Song')),
+                        label: const Center(child: Text('Cover')),
                         selected: _isCover,
                         selectedColor: AppColors.coverBadge.withValues(alpha: 0.25),
                         labelStyle: TextStyle(

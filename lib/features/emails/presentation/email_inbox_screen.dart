@@ -23,13 +23,13 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Band Gmail & Inquiries'),
+        title: const Text('Inbox'),
         actions: [
           IconButton(
             icon: _isSyncing
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.refresh),
-            tooltip: 'Check Band Gmail',
+            tooltip: 'Refresh',
             onPressed: _isSyncing
                 ? null
                 : () async {
@@ -59,10 +59,10 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.15),
+                    color: AppColors.secondary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.mail, color: AppColors.primary, size: 20),
+                  child: const Icon(Icons.mail, color: AppColors.secondary, size: 20),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -70,11 +70,11 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        gmail?.currentUser != null ? gmail!.currentUser!.email : 'Google Band Account',
+                        gmail?.currentUser != null ? gmail!.currentUser!.email : 'Google Account',
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                       ),
                       Text(
-                        gmail?.currentUser != null ? 'Connected • Auto-Drafting Enabled' : 'Connect for real-time Gmail inbox sync',
+                        gmail?.currentUser != null ? 'Connected' : 'Not connected',
                         style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
                       ),
                     ],
@@ -234,16 +234,16 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                           decoration: BoxDecoration(
-                            color: AppColors.accent.withValues(alpha: 0.15),
+                            color: AppColors.secondary.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
+                            border: Border.all(color: AppColors.secondary.withValues(alpha: 0.35)),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.picture_as_pdf_outlined, size: 11, color: AppColors.accent),
+                              Icon(Icons.picture_as_pdf_outlined, size: 11, color: AppColors.secondary),
                               SizedBox(width: 4),
-                              Text('Runsheet PDF', style: TextStyle(color: AppColors.accent, fontSize: 10, fontWeight: FontWeight.bold)),
+                              Text('Runsheet', style: TextStyle(color: AppColors.secondary, fontSize: 10, fontWeight: FontWeight.bold)),
                             ],
                           ),
                         ),
@@ -251,16 +251,16 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.15),
+                            color: AppColors.accent.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+                            border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.auto_awesome, size: 12, color: AppColors.primary),
+                              Icon(Icons.auto_awesome, size: 12, color: AppColors.accent),
                               SizedBox(width: 4),
-                              Text('AI Draft Ready', style: TextStyle(color: AppColors.primary, fontSize: 11, fontWeight: FontWeight.bold)),
+                              Text('Draft', style: TextStyle(color: AppColors.accent, fontSize: 11, fontWeight: FontWeight.bold)),
                             ],
                           ),
                         )
@@ -283,13 +283,7 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
                     ],
                   ),
 
-                  const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('View Details', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                      Icon(Icons.chevron_right, size: 16, color: AppColors.textMuted),
-                    ],
-                  ),
+                  const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
                 ],
               ),
             ],

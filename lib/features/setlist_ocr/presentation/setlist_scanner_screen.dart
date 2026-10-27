@@ -75,12 +75,12 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Setlist Photo OCR Scanner'),
+        title: const Text('Scan Setlist'),
         actions: [
           if (_selectedImageBytes != null)
             IconButton(
               icon: const Icon(Icons.refresh),
-              tooltip: 'Scan Another Photo',
+              tooltip: 'Retake',
               onPressed: () {
                 setState(() {
                   _selectedImageBytes = null;
@@ -101,7 +101,7 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
               child: SafeArea(
                 child: ElevatedButton.icon(
                   icon: const Icon(Icons.save_alt),
-                  label: const Text('Save Setlist to Gig'),
+                  label: const Text('Save Setlist'),
                   onPressed: () async {
                     if (_selectedGigId == null || _selectedGigId!.isEmpty) {
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -127,7 +127,7 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
 
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Saved ${_scannedSongs.length} songs to gig setlist!')),
+                        SnackBar(content: Text('Saved ${_scannedSongs.length} songs to setlist')),
                       );
                       Navigator.pop(context);
                     }
@@ -154,7 +154,7 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
                       initialValue: _selectedGigId,
                       decoration: const InputDecoration(
                         border: InputBorder.none,
-                        labelText: 'Attach Setlist To Gig',
+                        labelText: 'Gig',
                       ),
                       items: gigs.map((g) {
                         return DropdownMenuItem(
@@ -182,29 +182,23 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.15),
+                          color: AppColors.accent.withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.document_scanner, size: 56, color: AppColors.primary),
+                        child: const Icon(Icons.document_scanner, size: 52, color: AppColors.accent),
                       ),
                       const SizedBox(height: 16),
                       const Text(
-                        'Snap Written Setlist',
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                        'Scan Handwritten Setlist',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Take a photo of the gig\'s handwritten paper setlist. Moondyne AI OCR will instantly transcribe the titles, match them with your catalog, and link them to this show.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-                      ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 20),
                       Row(
                         children: [
                           Expanded(
                             child: ElevatedButton.icon(
                               icon: const Icon(Icons.camera_alt),
-                              label: const Text('Open Camera'),
+                              label: const Text('Camera'),
                               onPressed: () => _captureImage(ImageSource.camera),
                             ),
                           ),
@@ -212,7 +206,7 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
                           Expanded(
                             child: OutlinedButton.icon(
                               icon: const Icon(Icons.photo_library),
-                              label: const Text('Choose Photo'),
+                              label: const Text('Gallery'),
                               onPressed: () => _captureImage(ImageSource.gallery),
                             ),
                           ),

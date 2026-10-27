@@ -26,11 +26,11 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Treasury & Invoices'),
+        title: const Text('Treasury'),
         actions: [
           IconButton(
             icon: const Icon(Icons.table_view_outlined, size: 22, color: AppColors.primary),
-            tooltip: 'Export for Tax (Excel / CSV)',
+            tooltip: 'Export (.csv)',
             onPressed: () {
               final records = recordsAsync.value ?? [];
               _handleTaxExport(context, records);
@@ -38,15 +38,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add, size: 20),
-        label: const Text('Log Transaction', style: TextStyle(fontWeight: FontWeight.bold)),
+      floatingActionButton: FloatingActionButton(
         onPressed: () {
           showDialog(
             context: context,
             builder: (_) => const FinanceEntryDialog(),
           );
         },
+        child: const Icon(Icons.add, size: 24),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
@@ -63,7 +62,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'BAND TREASURY NET BALANCE',
+                          'NET BALANCE',
                           style: TextStyle(
                             color: AppColors.textMuted,
                             fontSize: 11,
@@ -123,7 +122,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      'Owed to Band: ${summary.owedToBandCount} gig invoice (${NumberFormat.simpleCurrency().format(summary.owedToBandTotal)}) awaiting payment.',
+                                      'Owed: ${NumberFormat.simpleCurrency().format(summary.owedToBandTotal)} (${summary.owedToBandCount} pending)',
                                       style: const TextStyle(color: AppColors.warning, fontSize: 12, fontWeight: FontWeight.w600),
                                     ),
                                   ),
@@ -151,7 +150,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      'Need to Pay: ${summary.needToPayCount} bill (${NumberFormat.simpleCurrency().format(summary.needToPayTotal)}) outstanding.',
+                                      'Bills: ${NumberFormat.simpleCurrency().format(summary.needToPayTotal)} (${summary.needToPayCount} pending)',
                                       style: const TextStyle(color: Color(0xFFF97316), fontSize: 12, fontWeight: FontWeight.w600),
                                     ),
                                   ),
@@ -175,19 +174,19 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             TreasuryChartsWidget(records: recordsAsync.value ?? []),
             const SizedBox(height: 12),
 
-            // Tab Filters: All vs Owed to Band vs Need to Pay
+            // Tab Filters: All vs Owed vs Bills
             Row(
               children: [
                 Expanded(
-                  child: _buildFilterTab('All Transactions', 0),
+                  child: _buildFilterTab('All', 0),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: _buildFilterTab('Owed to Band', 1),
+                  child: _buildFilterTab('Owed', 1),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: _buildFilterTab('Need to Pay', 2),
+                  child: _buildFilterTab('Bills', 2),
                 ),
               ],
             ),
@@ -206,20 +205,16 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                 }).toList();
 
                 if (filtered.isEmpty) {
-                  String emptyMsg = 'No transactions recorded yet.';
-                  if (_selectedTab == 1) emptyMsg = 'All gigs have been paid! No pending invoices.';
-                  if (_selectedTab == 2) emptyMsg = 'All caught up! No bills waiting to be paid.';
-
-                  return Center(
+                  return const Center(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 40),
+                      padding: EdgeInsets.symmetric(vertical: 40),
                       child: Column(
                         children: [
-                          const Icon(Icons.receipt_long, size: 40, color: AppColors.textMuted),
-                          const SizedBox(height: 10),
+                          Icon(Icons.receipt_long, size: 40, color: AppColors.textMuted),
+                          SizedBox(height: 10),
                           Text(
-                            emptyMsg,
-                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                            'No transactions',
+                            style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
                           ),
                         ],
                       ),
@@ -278,12 +273,12 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Export for Tax Time',
+                      'Export Ledger',
                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Export complete ledger to Excel (.csv) with tax summaries',
+                      'Download .csv spreadsheet',
                       style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                     ),
                   ],
@@ -297,13 +292,13 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                foregroundColor: Colors.black,
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
               icon: const Icon(Icons.file_download, size: 18),
               label: const Text(
-                'Export Tax Spreadsheet (Excel)',
+                'Export CSV',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               ),
               onPressed: () => _handleTaxExport(context, records),

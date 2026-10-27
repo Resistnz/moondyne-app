@@ -64,7 +64,7 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isEditing ? 'Edit Band Task' : 'Assign New Band Task',
+                      isEditing ? 'Edit Task' : 'New Task',
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     IconButton(
@@ -76,14 +76,14 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _titleController,
-                  decoration: const InputDecoration(labelText: 'Task Title *'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter a title' : null,
+                  decoration: const InputDecoration(labelText: 'Title'),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter title' : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _descController,
                   maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Description / Instructions'),
+                  decoration: const InputDecoration(labelText: 'Description'),
                 ),
                 const SizedBox(height: 12),
                 // Assign to Band Member
@@ -91,7 +91,7 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
                   data: (members) {
                     return DropdownButtonFormField<String>(
                       initialValue: members.any((m) => m.name == _assignedTo) ? _assignedTo : members.firstOrNull?.name,
-                      decoration: const InputDecoration(labelText: 'Assign To Band Member'),
+                      decoration: const InputDecoration(labelText: 'Assignee'),
                       items: members.map((m) {
                         return DropdownMenuItem(
                           value: m.name,

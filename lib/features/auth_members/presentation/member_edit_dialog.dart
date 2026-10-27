@@ -22,12 +22,12 @@ class _MemberEditDialogState extends ConsumerState<MemberEditDialog> {
   late int _avatarColor;
 
   final List<int> _palette = const [
-    0xFFE5A93C, // Amber
-    0xFF34D399, // Emerald
-    0xFF60A5FA, // Blue
-    0xFFF87171, // Rose
-    0xFFA78BFA, // Violet
-    0xFFF472B6, // Pink
+    0xFF6366F1, // Indigo (Toby)
+    0xFF06B6D4, // Cyan (Zeke)
+    0xFFA855F7, // Purple (Taya)
+    0xFFF59E0B, // Amber (Ewen)
+    0xFF10B981, // Emerald (Rhys)
+    0xFFF43F5E, // Rose
     0xFF38BDF8, // Sky
     0xFF94A3B8, // Slate
   ];
@@ -67,7 +67,7 @@ class _MemberEditDialogState extends ConsumerState<MemberEditDialog> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isEditing ? 'Edit Band Member' : 'Add Band Member',
+                      isEditing ? 'Edit Member' : 'Add Member',
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                     ),
                     IconButton(
@@ -85,7 +85,7 @@ class _MemberEditDialogState extends ConsumerState<MemberEditDialog> {
                     backgroundColor: Color(_avatarColor),
                     child: Text(
                       _nameController.text.isNotEmpty ? _nameController.text[0].toUpperCase() : 'M',
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black87),
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white),
                     ),
                   ),
                 ),

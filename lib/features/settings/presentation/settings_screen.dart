@@ -63,7 +63,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings & Integrations'),
+        title: const Text('Settings'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -77,15 +77,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Active Band Member Profile', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    const SizedBox(height: 4),
-                    const Text('Choose your persona for task assignments and activity logging.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                    const SizedBox(height: 12),
+                    const Text('Active Member', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    const SizedBox(height: 10),
                     membersAsync.when(
                       data: (members) {
                         return DropdownButtonFormField<String>(
                           initialValue: activeMember,
-                          decoration: const InputDecoration(labelText: 'Logged In As'),
+                          decoration: const InputDecoration(labelText: 'Member'),
                           items: members.map((m) {
                             return DropdownMenuItem(
                               value: m.name,
@@ -118,7 +116,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 14),
 
-            // Band Members & Roster Management Section (Relocated from Task Board)
+            // Band Members & Roster Management Section
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -130,9 +128,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       children: [
                         const Row(
                           children: [
-                            Icon(Icons.people_outline, color: AppColors.primary, size: 20),
+                            Icon(Icons.people_outline, color: AppColors.secondary, size: 20),
                             SizedBox(width: 8),
-                            Text('Band Roster & Members', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                            Text('Band Roster', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                           ],
                         ),
                         TextButton.icon(

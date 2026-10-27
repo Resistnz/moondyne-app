@@ -31,11 +31,11 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Repertoire Catalog'),
+        title: const Text('Songs'),
         actions: [
           IconButton(
             icon: const Icon(Icons.camera_alt_outlined),
-            tooltip: 'Scan Written Setlist Photo',
+            tooltip: 'Scan Setlist',
             onPressed: () {
               Navigator.push(
                 context,
@@ -45,15 +45,14 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add, size: 20),
-        label: const Text('Add Song', style: TextStyle(fontWeight: FontWeight.bold)),
+      floatingActionButton: FloatingActionButton(
         onPressed: () {
           showDialog(
             context: context,
             builder: (_) => const SongEditDialog(),
           );
         },
+        child: const Icon(Icons.add, size: 24),
       ),
       body: Column(
         children: [
@@ -64,7 +63,7 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
               controller: _searchController,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: 'Search songs, original artists, or keys...',
+                hintText: 'Search songs, artists...',
                 prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.textMuted),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
@@ -84,7 +83,7 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Row(
               children: [
-                _buildFilterChip('All Songs', SongFilter.all),
+                _buildFilterChip('All', SongFilter.all),
                 const SizedBox(width: 8),
                 _buildFilterChip('Originals', SongFilter.originals, badgeColor: AppColors.originalBadge),
                 const SizedBox(width: 8),
@@ -119,8 +118,8 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
                         const Icon(Icons.music_off, size: 40, color: AppColors.textMuted),
                         const SizedBox(height: 12),
                         Text(
-                          query.isNotEmpty ? 'No songs matching "$query"' : 'No songs in repertoire yet',
-                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 15),
+                          query.isNotEmpty ? 'No songs matching "$query"' : 'No songs found',
+                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
                         ),
                       ],
                     ),

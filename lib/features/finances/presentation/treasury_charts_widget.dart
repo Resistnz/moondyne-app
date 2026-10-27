@@ -41,10 +41,10 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
             // Header with chart mode toggle & collapse button
             Row(
               children: [
-                const Icon(Icons.insights, size: 18, color: AppColors.primary),
+                const Icon(Icons.insights, size: 18, color: AppColors.secondary),
                 const SizedBox(width: 8),
                 const Text(
-                  'FINANCIAL TRENDS & ANALYTICS',
+                  'TRENDS',
                   style: TextStyle(
                     color: AppColors.textMuted,
                     fontSize: 11,
@@ -78,7 +78,7 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
                 children: [
                   Expanded(
                     child: _buildChartTypeChip(
-                      title: 'Balance Over Time',
+                      title: 'Balance',
                       icon: Icons.show_chart,
                       type: TreasuryChartType.balanceOverTime,
                     ),
@@ -86,7 +86,7 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _buildChartTypeChip(
-                      title: 'Cash Flow (By Month)',
+                      title: 'Cash Flow',
                       icon: Icons.bar_chart,
                       type: TreasuryChartType.monthlyCashFlow,
                     ),

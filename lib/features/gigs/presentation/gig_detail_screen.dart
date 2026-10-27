@@ -99,10 +99,10 @@ class GigDetailScreen extends ConsumerWidget {
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(alpha: 0.15),
+                                color: AppColors.secondary.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(Icons.stadium_outlined, color: AppColors.primary, size: 24),
+                              child: const Icon(Icons.stadium_outlined, color: AppColors.secondary, size: 24),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -146,14 +146,16 @@ class GigDetailScreen extends ConsumerWidget {
                                 Icons.calendar_today,
                                 'Date',
                                 DateFormat('EEE, d MMM yyyy').format(gig.gigDate),
+                                iconColor: AppColors.secondary,
                               ),
                             ),
                             Expanded(
                               child: _buildDetailTile(
                                 Icons.move_to_inbox_outlined,
-                                'Load-in Time',
+                                'Load-in',
                                 gig.loadInTime != null ? DateFormat('h:mm a').format(gig.loadInTime!) : 'TBD',
-                                highlightColor: gig.loadInTime != null ? AppColors.accent : null,
+                                iconColor: AppColors.warning,
+                                highlightColor: gig.loadInTime != null ? AppColors.warning : null,
                               ),
                             ),
                           ],
@@ -164,8 +166,9 @@ class GigDetailScreen extends ConsumerWidget {
                             Expanded(
                               child: _buildDetailTile(
                                 Icons.alarm,
-                                'Band Call Time',
+                                'Call Time',
                                 gig.callTime != null ? DateFormat('h:mm a').format(gig.callTime!) : 'TBD',
+                                iconColor: AppColors.accent,
                               ),
                             ),
                             Expanded(
@@ -173,6 +176,7 @@ class GigDetailScreen extends ConsumerWidget {
                                 Icons.timer_outlined,
                                 'Play Length',
                                 '${gig.playDurationMinutes ?? 60} mins',
+                                iconColor: AppColors.textSecondary,
                               ),
                             ),
                           ],
@@ -183,18 +187,20 @@ class GigDetailScreen extends ConsumerWidget {
                             Expanded(
                               child: _buildDetailTile(
                                 Icons.play_arrow,
-                                'Our Set Time',
+                                'Set Time',
                                 gig.setStartTime != null
                                     ? '${DateFormat("h:mm a").format(gig.setStartTime!)} - ${gig.setEndTime != null ? DateFormat("h:mm a").format(gig.setEndTime!) : ""}'
                                     : 'Evening Slot',
+                                iconColor: AppColors.primary,
                                 highlightColor: AppColors.primary,
                               ),
                             ),
                             Expanded(
                               child: _buildDetailTile(
                                 Icons.attach_money,
-                                'Agreed Fee',
+                                'Fee',
                                 '\$${gig.payAmount.toStringAsFixed(0)}',
+                                iconColor: AppColors.success,
                                 highlightColor: AppColors.success,
                               ),
                             ),
@@ -216,10 +222,10 @@ class GigDetailScreen extends ConsumerWidget {
                         children: [
                           Row(
                             children: const [
-                              Icon(Icons.groups_outlined, size: 18, color: AppColors.primary),
+                              Icon(Icons.groups_outlined, size: 18, color: AppColors.secondary),
                               SizedBox(width: 8),
                               Text(
-                                'The Bill & Stage Set Times',
+                                'Lineup',
                                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                               ),
                             ],
@@ -246,7 +252,7 @@ class GigDetailScreen extends ConsumerWidget {
                               Icon(Icons.inventory_2_outlined, size: 18, color: AppColors.warning),
                               SizedBox(width: 8),
                               Text(
-                                'What We Need to Bring (Backline & Gear)',
+                                'Gear & Backline',
                                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                               ),
                             ],
@@ -273,7 +279,7 @@ class GigDetailScreen extends ConsumerWidget {
                               Icon(Icons.notes_outlined, size: 18, color: AppColors.textSecondary),
                               SizedBox(width: 8),
                               Text(
-                                'Runsheet Notes & Tech Contacts',
+                                'Notes',
                                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                               ),
                             ],
@@ -295,8 +301,8 @@ class GigDetailScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        icon: const Icon(Icons.camera_alt_outlined, size: 16, color: AppColors.primary),
-                        label: const Text('Scan Setlist Photo', style: TextStyle(fontSize: 12)),
+                        icon: const Icon(Icons.camera_alt_outlined, size: 16, color: AppColors.accent),
+                        label: const Text('Scan Setlist', style: TextStyle(fontSize: 12)),
                         onPressed: () {
                           Navigator.push(
                             context,
@@ -310,8 +316,8 @@ class GigDetailScreen extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
-                        icon: const Icon(Icons.receipt_long_outlined, size: 16, color: AppColors.warning),
-                        label: const Text('Create Invoice', style: TextStyle(fontSize: 12)),
+                        icon: const Icon(Icons.receipt_long_outlined, size: 16, color: AppColors.secondary),
+                        label: const Text('Invoice', style: TextStyle(fontSize: 12)),
                         onPressed: () {
                           showDialog(
                             context: context,
@@ -328,15 +334,14 @@ class GigDetailScreen extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
 
                 // Setlist Header
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Gig Setlist',
+                      'Setlist',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     TextButton.icon(
@@ -345,8 +350,8 @@ class GigDetailScreen extends ConsumerWidget {
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                      label: const Text('AI OCR Scan', style: TextStyle(fontSize: 12)),
+                      icon: const Icon(Icons.camera_alt_outlined, size: 16, color: AppColors.accent),
+                      label: const Text('Scan', style: TextStyle(fontSize: 12, color: AppColors.accent)),
                       onPressed: () {
                         Navigator.push(
                           context,
@@ -366,19 +371,19 @@ class GigDetailScreen extends ConsumerWidget {
                     if (setlist.isEmpty) {
                       return Card(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
                           child: Column(
                             children: [
-                              const Icon(Icons.library_music_outlined, size: 36, color: AppColors.textMuted),
-                              const SizedBox(height: 8),
+                              const Icon(Icons.library_music_outlined, size: 32, color: AppColors.textMuted),
+                              const SizedBox(height: 6),
                               const Text(
-                                'No setlist linked yet for this show.',
+                                'No setlist linked',
                                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               ElevatedButton.icon(
-                                icon: const Icon(Icons.photo_camera, size: 16),
-                                label: const Text('Snap Photo of Written Setlist'),
+                                icon: const Icon(Icons.camera_alt, size: 16),
+                                label: const Text('Scan Setlist'),
                                 onPressed: () {
                                   Navigator.push(
                                     context,
@@ -444,10 +449,10 @@ class GigDetailScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildDetailTile(IconData icon, String title, String value, {Color? highlightColor}) {
+  Widget _buildDetailTile(IconData icon, String title, String value, {Color? highlightColor, Color? iconColor}) {
     return Row(
       children: [
-        Icon(icon, size: 15, color: AppColors.textMuted),
+        Icon(icon, size: 15, color: iconColor ?? AppColors.textMuted),
         const SizedBox(width: 8),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -493,7 +498,7 @@ class GigDetailScreen extends ConsumerWidget {
 
     if (isPaid) {
       return Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: AppColors.success.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(10),
@@ -501,24 +506,19 @@ class GigDetailScreen extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            const Icon(Icons.check_circle_outline, color: AppColors.success, size: 22),
+            const Icon(Icons.check_circle_outline, color: AppColors.success, size: 20),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Paid in Full (\$${gig.payAmount.toStringAsFixed(0)})',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.success),
-                  ),
-                  const Text(
-                    'Venue settlement has been received and accounted for.',
-                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                  ),
-                ],
+              child: Text(
+                'Paid • \$${gig.payAmount.toStringAsFixed(0)}',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.success),
               ),
             ),
             TextButton(
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
               onPressed: () async {
                 final repo = ref.read(gigRepositoryProvider);
                 await repo?.markGigPaymentStatus(gig.id, false);
@@ -533,85 +533,65 @@ class GigDetailScreen extends ConsumerWidget {
     if (isPast) {
       // Completed gig but awaiting payment from venue
       return Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: AppColors.warning.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: AppColors.warning.withValues(alpha: 0.35)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Row(
-              children: [
-                const Icon(Icons.pending_actions, color: AppColors.warning, size: 22),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Pending Invoice - Owed to Band (\$${gig.payAmount.toStringAsFixed(0)})',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.warning),
-                      ),
-                      const Text(
-                        'Show played. Venue confirmation and EFT payment pending.',
-                        style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            const Icon(Icons.pending_actions, color: AppColors.warning, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Pending • \$${gig.payAmount.toStringAsFixed(0)}',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.warning),
+              ),
             ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    side: const BorderSide(color: AppColors.warning),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                side: const BorderSide(color: AppColors.warning),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              ),
+              icon: const Icon(Icons.receipt_long, size: 13, color: AppColors.warning),
+              label: const Text('Invoice', style: TextStyle(fontSize: 11, color: AppColors.warning)),
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => FinanceEntryDialog(
+                    initialTitle: 'Invoice: ${gig.title}',
+                    initialType: 'invoice',
+                    initialAmount: gig.payAmount,
+                    initialCategory: 'Gig',
+                    initialGigId: gig.id,
                   ),
-                  icon: const Icon(Icons.receipt_long, size: 14, color: AppColors.warning),
-                  label: const Text('Create Invoice', style: TextStyle(fontSize: 11, color: AppColors.warning)),
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (_) => FinanceEntryDialog(
-                        initialTitle: 'Invoice: ${gig.title}',
-                        initialType: 'invoice',
-                        initialAmount: gig.payAmount,
-                        initialCategory: 'Gig',
-                        initialGigId: gig.id,
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.success,
-                    foregroundColor: Colors.white,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  ),
-                  icon: const Icon(Icons.check, size: 14),
-                  label: const Text('Mark as Paid', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                  onPressed: () async {
-                    final repo = ref.read(gigRepositoryProvider);
-                    await repo?.markGigPaymentStatus(gig.id, true);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Marked "${gig.title}" as paid (\$${gig.payAmount.toStringAsFixed(0)})'),
-                          backgroundColor: AppColors.success,
-                        ),
-                      );
-                    }
-                  },
-                ),
-              ],
+                );
+              },
+            ),
+            const SizedBox(width: 6),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.success,
+                foregroundColor: Colors.white,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              ),
+              icon: const Icon(Icons.check, size: 13),
+              label: const Text('Mark Paid', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+              onPressed: () async {
+                final repo = ref.read(gigRepositoryProvider);
+                await repo?.markGigPaymentStatus(gig.id, true);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Marked "${gig.title}" as paid (\$${gig.payAmount.toStringAsFixed(0)})'),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                }
+              },
             ),
           ],
         ),
@@ -620,7 +600,7 @@ class GigDetailScreen extends ConsumerWidget {
 
     // Future upcoming gig
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
         color: AppColors.surfaceLight.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(10),
@@ -628,21 +608,12 @@ class GigDetailScreen extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.hourglass_bottom_rounded, color: AppColors.accent, size: 20),
+          const Icon(Icons.hourglass_bottom_rounded, color: AppColors.accent, size: 18),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Agreed Performance Fee: \$${gig.payAmount.toStringAsFixed(0)}',
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-                ),
-                const Text(
-                  'Invoice will be issued upon performance completion.',
-                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-                ),
-              ],
+            child: Text(
+              'Agreed Fee: \$${gig.payAmount.toStringAsFixed(0)}',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
             ),
           ),
         ],

@@ -211,7 +211,7 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isEditing ? 'Edit Gig & Runsheet' : 'Book New Gig',
+                      isEditing ? 'Edit Gig' : 'New Gig',
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     Row(
@@ -221,8 +221,8 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
                             visualDensity: VisualDensity.compact,
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           ),
-                          icon: const Icon(Icons.auto_awesome, size: 14, color: AppColors.primary),
-                          label: const Text('AI Runsheet Fill', style: TextStyle(fontSize: 11)),
+                          icon: const Icon(Icons.auto_awesome, size: 14, color: AppColors.accent),
+                          label: const Text('Auto-Fill', style: TextStyle(fontSize: 11, color: AppColors.accent)),
                           onPressed: _showPasteRunsheetModal,
                         ),
                         const SizedBox(width: 6),
@@ -237,8 +237,8 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _titleController,
-                  decoration: const InputDecoration(labelText: 'Gig / Event Name *'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter gig name' : null,
+                  decoration: const InputDecoration(labelText: 'Gig Title'),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter title' : null,
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -247,8 +247,8 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
                       flex: 2,
                       child: TextFormField(
                         controller: _venueController,
-                        decoration: const InputDecoration(labelText: 'Venue Name *'),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter venue name' : null,
+                        decoration: const InputDecoration(labelText: 'Venue'),
+                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter venue' : null,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -256,7 +256,7 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
                       flex: 3,
                       child: TextFormField(
                         controller: _addressController,
-                        decoration: const InputDecoration(labelText: 'Venue Address & Location'),
+                        decoration: const InputDecoration(labelText: 'Address'),
                       ),
                     ),
                   ],

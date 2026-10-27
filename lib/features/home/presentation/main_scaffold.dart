@@ -78,7 +78,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.home_outlined, size: 20),
-                title: const Text('Home Dashboard', style: TextStyle(fontSize: 14)),
+                title: const Text('Home', style: TextStyle(fontSize: 14)),
                 selected: _currentIndex == 0,
                 selectedColor: AppColors.primary,
                 onTap: () {
@@ -89,7 +89,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.calendar_month_outlined, size: 20),
-                title: const Text('Gigs & Stage Briefings', style: TextStyle(fontSize: 14)),
+                title: const Text('Gigs', style: TextStyle(fontSize: 14)),
                 selected: _currentIndex == 1,
                 selectedColor: AppColors.primary,
                 onTap: () {
@@ -100,7 +100,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.music_note_outlined, size: 20),
-                title: const Text('Repertoire Catalog', style: TextStyle(fontSize: 14)),
+                title: const Text('Songs', style: TextStyle(fontSize: 14)),
                 selected: _currentIndex == 2,
                 selectedColor: AppColors.primary,
                 onTap: () {
@@ -111,7 +111,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.account_balance_wallet_outlined, size: 20),
-                title: const Text('Finances & Treasury', style: TextStyle(fontSize: 14)),
+                title: const Text('Finances', style: TextStyle(fontSize: 14)),
                 selected: _currentIndex == 3,
                 selectedColor: AppColors.primary,
                 onTap: () {
@@ -122,7 +122,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.groups_outlined, size: 20),
-                title: const Text('Band Roster & Tasks', style: TextStyle(fontSize: 14)),
+                title: const Text('Band', style: TextStyle(fontSize: 14)),
                 selected: _currentIndex == 4,
                 selectedColor: AppColors.primary,
                 onTap: () {
@@ -136,7 +136,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'INTEGRATIONS & AI',
+                    'TOOLS',
                     style: TextStyle(
                       color: AppColors.textMuted,
                       fontSize: 10,
@@ -148,8 +148,8 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
               ),
               ListTile(
                 dense: true,
-                leading: const Icon(Icons.camera_alt_outlined, color: AppColors.primary, size: 20),
-                title: const Text('Setlist Photo OCR', style: TextStyle(fontSize: 14)),
+                leading: const Icon(Icons.camera_alt_outlined, color: AppColors.accent, size: 20),
+                title: const Text('Scan Setlist', style: TextStyle(fontSize: 14)),
                 onTap: () {
                   Navigator.pop(context);
                   Navigator.push(
@@ -160,18 +160,18 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
               ),
               ListTile(
                 dense: true,
-                leading: const Icon(Icons.mail_outline, color: AppColors.primary, size: 20),
-                title: const Text('Band Gmail & AI Drafts', style: TextStyle(fontSize: 14)),
+                leading: const Icon(Icons.mail_outline, color: AppColors.secondary, size: 20),
+                title: const Text('Inbox', style: TextStyle(fontSize: 14)),
                 trailing: pendingDraftsCount > 0
                     ? Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppColors.primary,
+                          color: AppColors.accent,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
                           '$pendingDraftsCount',
-                          style: const TextStyle(color: Color(0xFF0E1015), fontSize: 10, fontWeight: FontWeight.bold),
+                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
                         ),
                       )
                     : null,
@@ -188,7 +188,7 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.settings_outlined, color: AppColors.textMuted, size: 20),
-                title: const Text('Settings & Sync', style: TextStyle(fontSize: 14)),
+                title: const Text('Settings', style: TextStyle(fontSize: 14)),
                 onTap: () {
                   Navigator.pop(context);
                   Navigator.push(

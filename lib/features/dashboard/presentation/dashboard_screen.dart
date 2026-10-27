@@ -45,7 +45,7 @@ class DashboardScreen extends ConsumerWidget {
                     _showMemberPicker(context, ref, members, activeMember);
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceLight,
                       borderRadius: BorderRadius.circular(20),
@@ -59,10 +59,10 @@ class DashboardScreen extends ConsumerWidget {
                           backgroundColor: Color(current.avatarColorValue),
                           child: Text(
                             current.name[0],
-                            style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.black87),
+                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 7),
                         Text(
                           current.name,
                           style: const TextStyle(
@@ -71,6 +71,7 @@ class DashboardScreen extends ConsumerWidget {
                             color: AppColors.textPrimary,
                           ),
                         ),
+                        const SizedBox(width: 2),
                         const Icon(Icons.arrow_drop_down, size: 16, color: AppColors.textMuted),
                       ],
                     ),
@@ -83,21 +84,23 @@ class DashboardScreen extends ConsumerWidget {
           ],
         ),
         actions: [
-          // Minimalist Sync Indicator
+          // Minimalist Sync Dot
           syncStatusAsync.when(
             data: (sync) {
               final isOnline = sync.isConnected;
               return Tooltip(
-                message: sync.isSyncing ? 'Syncing with Oracle VM...' : (isOnline ? 'VM Cloud Sync Active' : 'Offline Mode (Local Queue)'),
+                message: sync.isSyncing ? 'Syncing...' : (isOnline ? 'Online' : 'Offline'),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Center(
                     child: Container(
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: isOnline ? AppColors.success : AppColors.textMuted,
+                        color: sync.isSyncing
+                            ? AppColors.warning
+                            : (isOnline ? AppColors.success : AppColors.textMuted),
                       ),
                     ),
                   ),
@@ -108,7 +111,7 @@ class DashboardScreen extends ConsumerWidget {
             error: (_, _) => const SizedBox.shrink(),
           ),
 
-          // Gmail & AI Drafts Quick Action
+          // Gmail Quick Action
           emailsAsync.when(
             data: (emails) {
               final pendingDrafts = emails.where((e) => e.draftStatus == 'pending_review').length;
@@ -117,7 +120,7 @@ class DashboardScreen extends ConsumerWidget {
                 children: [
                   IconButton(
                     icon: const Icon(Icons.mail_outline, size: 22),
-                    tooltip: 'Band Gmail & AI Drafts',
+                    tooltip: 'Inbox',
                     onPressed: () {
                       Navigator.push(
                         context,
@@ -132,7 +135,7 @@ class DashboardScreen extends ConsumerWidget {
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: const BoxDecoration(
-                          color: AppColors.primary,
+                          color: AppColors.accent,
                           shape: BoxShape.circle,
                         ),
                         child: Text(
@@ -140,7 +143,7 @@ class DashboardScreen extends ConsumerWidget {
                           style: const TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.w900,
-                            color: Color(0xFF0E1015),
+                            color: Colors.white,
                           ),
                         ),
                       ),
@@ -155,7 +158,7 @@ class DashboardScreen extends ConsumerWidget {
         ],
       ),
       body: RefreshIndicator(
-        color: AppColors.primary,
+        color: AppColors.primaryLight,
         onRefresh: () async {
           final sync = ref.read(syncServiceProvider);
           await sync?.syncNow();
@@ -166,28 +169,24 @@ class DashboardScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 0. High-Priority Outstanding Email Task Banner (Top of Screen)
+              // 0. Top Alert Banner (if pending review)
               _buildTopOutstandingTaskBanner(context, ref, emailsAsync, tasksAsync),
 
-              // 1. Next Upcoming Gig Stage Card
+              // 1. Next Upcoming Gig Card
               upcomingGigsAsync.when(
                 data: (upcoming) {
                   if (upcoming.isEmpty) {
                     return Card(
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                         child: Row(
                           children: [
-                            const Icon(Icons.calendar_month, color: AppColors.primary, size: 28),
-                            const SizedBox(width: 14),
+                            const Icon(Icons.stadium_outlined, color: AppColors.secondary, size: 24),
+                            const SizedBox(width: 12),
                             const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('No Upcoming Shows', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                  SizedBox(height: 2),
-                                  Text('Book a gig to activate schedule and call time alerts.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                                ],
+                              child: Text(
+                                'No Upcoming Gigs',
+                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                               ),
                             ),
                             ElevatedButton(
@@ -228,62 +227,37 @@ class DashboardScreen extends ConsumerWidget {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: AppColors.primary.withValues(alpha: 0.15),
+                                    color: AppColors.secondary.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
                                     'NEXT SHOW • $daysText',
                                     style: const TextStyle(
-                                      color: AppColors.primary,
+                                      color: AppColors.secondary,
                                       fontWeight: FontWeight.w800,
-                                      fontSize: 11,
-                                      letterSpacing: 0.6,
+                                      fontSize: 10,
+                                      letterSpacing: 0.5,
                                     ),
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surfaceLight,
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: AppColors.border),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.info_outline, size: 13, color: AppColors.primary),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'Info',
-                                        style: TextStyle(
-                                          color: AppColors.primary,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      Icon(Icons.chevron_right, size: 14, color: AppColors.primary),
-                                    ],
-                                  ),
-                                ),
+                                const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
                             Text(
                               nextGig.title,
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                const Icon(Icons.location_on, size: 14, color: AppColors.textMuted),
+                                const Icon(Icons.location_on, size: 13, color: AppColors.textMuted),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    nextGig.venueAddress != null && nextGig.venueAddress!.isNotEmpty
-                                        ? '${nextGig.venueName} • ${nextGig.venueAddress}'
-                                        : nextGig.venueName,
+                                    nextGig.venueName,
                                     style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -295,15 +269,14 @@ class DashboardScreen extends ConsumerWidget {
                               spacing: 8,
                               runSpacing: 6,
                               children: [
-                                _buildBriefTag(Icons.calendar_today, DateFormat('EEE, d MMM').format(nextGig.gigDate)),
-                                if (nextGig.loadInTime != null)
-                                  _buildBriefTag(Icons.local_shipping_outlined, 'Load-in ${DateFormat("h:mm a").format(nextGig.loadInTime!)}')
-                                else if (nextGig.callTime != null)
-                                  _buildBriefTag(Icons.access_time, 'Call ${DateFormat("h:mm a").format(nextGig.callTime!)}'),
+                                _buildBriefTag(Icons.calendar_today, DateFormat('EEE, d MMM').format(nextGig.gigDate), AppColors.secondary),
+                                if (nextGig.callTime != null)
+                                  _buildBriefTag(Icons.access_time, DateFormat('h:mm a').format(nextGig.callTime!), AppColors.warning),
                                 if (nextGig.setStartTime != null)
                                   _buildBriefTag(
                                     Icons.play_circle_outline,
-                                    'Set ${DateFormat("h:mm a").format(nextGig.setStartTime!)}${nextGig.playDurationMinutes != null ? " (${nextGig.playDurationMinutes}m)" : ""}',
+                                    DateFormat('h:mm a').format(nextGig.setStartTime!),
+                                    AppColors.accent,
                                   ),
                               ],
                             ),
@@ -318,15 +291,14 @@ class DashboardScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
 
-              const SizedBox(height: 12),
-
-              // 2. Quick Action Row (4 Simple, Matching Tiles)
+              // 2. Action Icons Grid (Vibrant Rock Palette, Minimal Labels)
               Row(
                 children: [
                   Expanded(
                     child: _buildActionTile(
                       icon: Icons.camera_alt_outlined,
-                      label: 'Scan Setlist',
+                      label: 'Scan Set',
+                      color: AppColors.accent, // Neon Purple
                       onTap: () {
                         Navigator.push(
                           context,
@@ -340,6 +312,7 @@ class DashboardScreen extends ConsumerWidget {
                     child: _buildActionTile(
                       icon: Icons.calendar_today_outlined,
                       label: 'Book Gig',
+                      color: AppColors.secondary, // Electric Cyan
                       onTap: () => showDialog(context: context, builder: (_) => const GigEditDialog()),
                     ),
                   ),
@@ -348,22 +321,24 @@ class DashboardScreen extends ConsumerWidget {
                     child: _buildActionTile(
                       icon: Icons.music_note_outlined,
                       label: 'Add Song',
+                      color: AppColors.primary, // Electric Indigo
                       onTap: () => showDialog(context: context, builder: (_) => const SongEditDialog()),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: _buildActionTile(
-                      icon: Icons.receipt_long_outlined,
-                      label: 'Log Trans.',
+                      icon: Icons.add_card_outlined,
+                      label: 'Log Money',
+                      color: AppColors.success, // Emerald Green
                       onTap: () => showDialog(context: context, builder: (_) => const FinanceEntryDialog()),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              // 4. Financial Summary Snapshot (Entire Card Clickable to open Treasury)
+              // 3. Financial Summary Card
               financeSummaryAsync.when(
                 data: (summary) {
                   return Card(
@@ -373,107 +348,115 @@ class DashboardScreen extends ConsumerWidget {
                         Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceScreen()));
                       },
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(14),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: const [
-                                Text('Band Treasury', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
+                                Text('Treasury', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                Icon(Icons.chevron_right, size: 16, color: AppColors.textMuted),
                               ],
                             ),
-                            const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text('Net Balance', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '\$${summary.currentBalance.toStringAsFixed(2)}',
-                                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
-                                    ),
-                                  ],
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text('Balance', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '\$${summary.currentBalance.toStringAsFixed(0)}',
+                                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.success),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              Container(width: 1, height: 28, color: AppColors.border),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text('Owed to Band', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '\$${summary.owedToBandTotal.toStringAsFixed(0)}',
-                                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.warning),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (summary.needToPayTotal > 0) ...[
-                                Container(width: 1, height: 28, color: AppColors.border),
+                                Container(width: 1, height: 26, color: AppColors.border),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text('Need to Pay', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                                      const Text('Owed', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
                                       const SizedBox(height: 2),
                                       Text(
-                                        '\$${summary.needToPayTotal.toStringAsFixed(0)}',
-                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFF97316)),
+                                        '\$${summary.owedToBandTotal.toStringAsFixed(0)}',
+                                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.info),
                                       ),
                                     ],
                                   ),
                                 ),
+                                if (summary.needToPayTotal > 0) ...[
+                                  Container(width: 1, height: 26, color: AppColors.border),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        const Text('Bills', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '\$${summary.needToPayTotal.toStringAsFixed(0)}',
+                                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.error),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ],
-                            ],
-                          ),
-                        ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                );
+                  );
                 },
                 loading: () => const SizedBox.shrink(),
                 error: (_, _) => const SizedBox.shrink(),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              // 5. Active Tasks
+              // 4. Tasks for Active Member
               tasksAsync.when(
                 data: (tasks) {
-                  final activeTasks = tasks.where((t) => t.status != 'done').take(3).toList();
+                  // Only show active tasks for this member (or unassigned/band)
+                  final activeTasks = tasks
+                      .where((t) =>
+                          t.status != 'done' &&
+                          (t.assignedTo == null ||
+                              t.assignedTo!.isEmpty ||
+                              t.assignedTo == activeMember ||
+                              t.assignedTo == 'Band'))
+                      .take(3)
+                      .toList();
+
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Tasks for $activeMember', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
+                          Text('Tasks • $activeMember', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                          IconButton(
+                            iconSize: 18,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            icon: const Icon(Icons.add, color: AppColors.primaryLight),
                             onPressed: () => showDialog(context: context, builder: (_) => const TaskEditDialog()),
-                            child: const Text('+ Add Task', style: TextStyle(fontSize: 12)),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       if (activeTasks.isEmpty)
                         const Card(
                           child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                            padding: EdgeInsets.symmetric(vertical: 14, horizontal: 16),
                             child: Center(
-                              child: Text('All tasks completed. Ready for the next gig!', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+                              child: Text('All caught up', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
                             ),
                           ),
                         )
@@ -485,7 +468,9 @@ class DashboardScreen extends ConsumerWidget {
                               dense: true,
                               visualDensity: VisualDensity.compact,
                               leading: IconButton(
-                                iconSize: 20,
+                                iconSize: 18,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
                                 icon: const Icon(Icons.radio_button_unchecked, color: AppColors.textMuted),
                                 onPressed: () async {
                                   final repo = ref.read(taskRepositoryProvider);
@@ -493,13 +478,12 @@ class DashboardScreen extends ConsumerWidget {
                                 },
                               ),
                               title: Text(t.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                              subtitle: Text(
-                                '${t.assignedTo ?? "Band"} • ${t.dueDate != null ? DateFormat("d MMM").format(t.dueDate!) : "No date"}',
-                                style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
-                              ),
+                              subtitle: t.dueDate != null
+                                  ? Text(DateFormat('d MMM').format(t.dueDate!), style: const TextStyle(color: AppColors.textMuted, fontSize: 11))
+                                  : null,
                               trailing: t.priority == 'urgent'
                                   ? Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                       decoration: BoxDecoration(
                                         color: AppColors.error.withValues(alpha: 0.15),
                                         borderRadius: BorderRadius.circular(4),
@@ -529,29 +513,28 @@ class DashboardScreen extends ConsumerWidget {
       builder: (ctx) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                  child: Text(
-                    'Select Active Profile',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  child: Text('Switch Member', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                 ),
                 const Divider(),
                 ...members.map((m) {
                   final isSelected = m.name == activeMember;
                   return ListTile(
+                    dense: true,
                     leading: CircleAvatar(
+                      radius: 12,
                       backgroundColor: Color(m.avatarColorValue),
-                      child: Text(m.name[0], style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+                      child: Text(m.name[0], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
                     ),
-                    title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text(m.role, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                    trailing: isSelected ? const Icon(Icons.check, color: AppColors.primary) : null,
+                    title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    subtitle: Text(m.role, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                    trailing: isSelected ? const Icon(Icons.check, color: AppColors.primaryLight, size: 18) : null,
                     onTap: () {
                       ref.read(activeMemberProvider.notifier).selectMember(m.name);
                       Navigator.pop(ctx);
@@ -569,13 +552,14 @@ class DashboardScreen extends ConsumerWidget {
   Widget _buildActionTile({
     required IconData icon,
     required String label,
+    required Color color,
     required VoidCallback onTap,
   }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(10),
@@ -583,7 +567,14 @@ class DashboardScreen extends ConsumerWidget {
         ),
         child: Column(
           children: [
-            Icon(icon, color: AppColors.primary, size: 20),
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: color, size: 18),
+            ),
             const SizedBox(height: 6),
             Text(
               label,
@@ -598,20 +589,19 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildBriefTag(IconData icon, String text) {
+  Widget _buildBriefTag(IconData icon, String text, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border, width: 0.5),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: AppColors.textMuted),
+          Icon(icon, size: 11, color: color),
           const SizedBox(width: 4),
-          Text(text, style: const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+          Text(text, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -633,113 +623,59 @@ class DashboardScreen extends ConsumerWidget {
         final firstEmail = pendingActionEmails.first;
         final combined = '${firstEmail.subject}\n${firstEmail.bodyText}'.toLowerCase();
         final isInvoice = combined.contains('invoice') || combined.contains('tax invoice') || combined.contains('remittance');
-        final isStagePlot = combined.contains('stage plot') || combined.contains('stageplot') || combined.contains('input list');
-        final isRunsheet = combined.contains('runsheet') || combined.contains('.pdf');
 
-        String actionLabel = 'Action Required';
-        Color accentColor = AppColors.primary;
-        IconData actionIcon = Icons.auto_awesome;
-
-        if (isInvoice) {
-          actionLabel = 'Tax Invoice Requested';
-          accentColor = AppColors.warning;
-          actionIcon = Icons.receipt_long;
-        } else if (isStagePlot) {
-          actionLabel = 'Stage Plot Requested';
-          accentColor = AppColors.accent;
-          actionIcon = Icons.speaker_group_outlined;
-        } else if (isRunsheet) {
-          actionLabel = 'Runsheet Received';
-          accentColor = AppColors.primary;
-          actionIcon = Icons.picture_as_pdf_outlined;
-        } else {
-          actionLabel = 'Inquiry Requires Reply';
-          accentColor = const Color(0xFFA855F7);
-          actionIcon = Icons.help_outline;
-        }
+        final accentColor = isInvoice ? AppColors.warning : AppColors.accent;
+        final actionIcon = isInvoice ? Icons.receipt_long : Icons.mail_outline;
 
         Task? matchingTask;
         tasksAsync.whenData((tasks) {
-          matchingTask = tasks.where((t) => t.status != 'done' && (t.title.contains(firstEmail.senderName ?? '') || t.description?.contains(firstEmail.subject) == true)).firstOrNull;
+          matchingTask = tasks
+              .where((t) =>
+                  t.status != 'done' &&
+                  (t.title.contains(firstEmail.senderName ?? '') ||
+                      t.description?.contains(firstEmail.subject) == true))
+              .firstOrNull;
         });
 
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: accentColor.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: accentColor.withValues(alpha: 0.4), width: 1.5),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: accentColor.withValues(alpha: 0.35)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: accentColor,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      'OUTSTANDING TASK (${pendingActionEmails.length})',
-                      style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Color(0xFF0E1015), letterSpacing: 0.5),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(actionIcon, size: 14, color: accentColor),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      actionLabel,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: accentColor),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
+              Icon(actionIcon, size: 18, color: accentColor),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  firstEmail.subject,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'From ${firstEmail.senderName ?? firstEmail.sender}: "${firstEmail.subject}"',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                isInvoice
-                    ? 'Automated Moondyne Tax Invoice generated with BSB & bank details. Tap to review & assign.'
-                    : (isStagePlot
-                        ? 'Moondyne stage plot and tech spec attached. Tap to review & assign.'
-                        : 'Tap to review auto-drafted reply, assign to yourself, or confirm sending.'),
-                style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: accentColor,
-                      foregroundColor: const Color(0xFF0E1015),
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: accentColor,
+                  foregroundColor: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+                child: const Text('Review', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                onPressed: () {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (_) => EmailDraftSheet(
+                      email: firstEmail,
+                      linkedTask: matchingTask,
                     ),
-                    icon: const Icon(Icons.touch_app, size: 14),
-                    label: const Text('Review & Assign', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                    onPressed: () {
-                      showModalBottomSheet(
-                        context: context,
-                        isScrollControlled: true,
-                        builder: (_) => EmailDraftSheet(
-                          email: firstEmail,
-                          linkedTask: matchingTask,
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                  );
+                },
               ),
             ],
           ),

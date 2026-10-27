@@ -24,11 +24,9 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Band Tasks'),
+        title: const Text('Tasks'),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add, size: 20),
-        label: const Text('Add Task', style: TextStyle(fontWeight: FontWeight.bold)),
+      floatingActionButton: FloatingActionButton(
         onPressed: () {
           showDialog(
             context: context,
@@ -37,13 +35,14 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
             ),
           );
         },
+        child: const Icon(Icons.add, size: 24),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Sleek Status & Filter Bar
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+          // 1. Status Filter Pills
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
             child: Row(
               children: [
                 _buildStatusPill('All', 'all'),
@@ -57,7 +56,7 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
             ),
           ),
 
-          // 2. Member Avatar Filter Row
+          // 2. Member Filter Chips
           membersAsync.when(
             data: (members) {
               return SingleChildScrollView(
@@ -65,7 +64,7 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Row(
                   children: [
-                    _buildMemberChip('Everyone', null, null),
+                    _buildMemberChip('All', null, null),
                     const SizedBox(width: 6),
                     ...members.map((m) {
                       return Padding(
@@ -82,7 +81,7 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
           ),
           const SizedBox(height: 6),
 
-          // 3. Clean Task Cards List
+          // 3. Task List (Active Tasks First, Completed Tasks at Bottom)
           Expanded(
             child: tasksAsync.when(
               data: (allTasks) {
@@ -92,25 +91,39 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                   return true;
                 }).toList();
 
+                // Sort: active tasks first, completed tasks at the bottom
+                filtered.sort((a, b) {
+                  final aDone = a.status == 'done';
+                  final bDone = b.status == 'done';
+                  if (aDone != bDone) return aDone ? 1 : -1;
+
+                  final prioMap = {'urgent': 0, 'high': 1, 'medium': 2, 'low': 3};
+                  final aPrio = prioMap[a.priority.toLowerCase()] ?? 2;
+                  final bPrio = prioMap[b.priority.toLowerCase()] ?? 2;
+                  if (aPrio != bPrio) return aPrio.compareTo(bPrio);
+
+                  if (a.dueDate != null && b.dueDate != null) {
+                    return a.dueDate!.compareTo(b.dueDate!);
+                  } else if (a.dueDate != null) {
+                    return -1;
+                  } else if (b.dueDate != null) {
+                    return 1;
+                  }
+                  return a.updatedAt.compareTo(b.updatedAt);
+                });
+
                 if (filtered.isEmpty) {
-                  return Center(
+                  return const Center(
                     child: Padding(
-                      padding: const EdgeInsets.all(32),
+                      padding: EdgeInsets.all(32),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.check_circle_outline, size: 44, color: AppColors.textMuted),
-                          const SizedBox(height: 12),
+                          Icon(Icons.check_circle_outline, size: 40, color: AppColors.textMuted),
+                          SizedBox(height: 10),
                           Text(
-                            _selectedStatus == 'done'
-                                ? 'No completed tasks yet.'
-                                : 'No tasks in this view.',
-                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 15, fontWeight: FontWeight.w600),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Tap + Add Task to create an assignment.',
-                            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                            'No Tasks',
+                            style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
@@ -118,17 +131,47 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                   );
                 }
 
+                // Check where completed tasks begin to insert a divider if in 'all' view
+                final activeCount = filtered.where((t) => t.status != 'done').length;
+
                 return ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
-                  itemCount: filtered.length,
+                  itemCount: filtered.length + (_selectedStatus == 'all' && activeCount > 0 && activeCount < filtered.length ? 1 : 0),
                   itemBuilder: (context, idx) {
-                    final task = filtered[idx];
-                    return _buildTaskCard(context, task);
+                    if (_selectedStatus == 'all' && activeCount > 0 && activeCount < filtered.length) {
+                      if (idx == activeCount) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            children: [
+                              const Expanded(child: Divider(color: AppColors.border)),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                child: Text(
+                                  'COMPLETED (${filtered.length - activeCount})',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textMuted,
+                                    letterSpacing: 0.8,
+                                  ),
+                                ),
+                              ),
+                              const Expanded(child: Divider(color: AppColors.border)),
+                            ],
+                          ),
+                        );
+                      }
+                      final taskIndex = idx > activeCount ? idx - 1 : idx;
+                      return _buildTaskCard(context, filtered[taskIndex]);
+                    }
+
+                    return _buildTaskCard(context, filtered[idx]);
                   },
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error loading tasks: $e')),
+              error: (e, _) => Center(child: Text('Error: $e')),
             ),
           ),
         ],
@@ -143,9 +186,9 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
         onTap: () => setState(() => _selectedStatus = value),
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.primary.withValues(alpha: 0.15) : AppColors.surface,
+            color: isSelected ? AppColors.primary.withValues(alpha: 0.18) : AppColors.surface,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
           ),
@@ -153,9 +196,9 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
           child: Text(
             label,
             style: TextStyle(
-              color: isSelected ? AppColors.primary : AppColors.textMuted,
+              color: isSelected ? AppColors.primaryLight : AppColors.textMuted,
               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              fontSize: 12,
+              fontSize: 11,
             ),
           ),
         ),
@@ -170,21 +213,21 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
       showCheckmark: false,
       avatar: color != null
           ? CircleAvatar(
-              radius: 8,
+              radius: 7,
               backgroundColor: color,
-              child: Text(label[0], style: const TextStyle(fontSize: 8, color: Colors.black87, fontWeight: FontWeight.bold)),
+              child: Text(label[0], style: const TextStyle(fontSize: 8, color: Colors.white, fontWeight: FontWeight.bold)),
             )
           : null,
       label: Text(label),
       labelStyle: TextStyle(
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-        color: isSelected ? AppColors.primary : AppColors.textSecondary,
+        color: isSelected ? Colors.white : AppColors.textSecondary,
       ),
       backgroundColor: AppColors.surface,
-      selectedColor: AppColors.primary.withValues(alpha: 0.15),
-      side: BorderSide(color: isSelected ? AppColors.primary : AppColors.border),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      selectedColor: color != null ? color.withValues(alpha: 0.25) : AppColors.primary.withValues(alpha: 0.25),
+      side: BorderSide(color: isSelected ? (color ?? AppColors.primary) : AppColors.border),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       onSelected: (_) {
         setState(() => _selectedMember = isSelected ? null : memberName);
       },
@@ -195,16 +238,16 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     final isDone = task.status == 'done';
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 6),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: isDone ? AppColors.border.withValues(alpha: 0.5) : AppColors.border,
+          color: isDone ? AppColors.border.withValues(alpha: 0.4) : AppColors.border,
           width: 1,
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         onTap: () {
           showDialog(
             context: context,
@@ -212,11 +255,11 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
           );
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // 1-Tap Complete Checkbox Circle
+              // Checkbox Toggle
               GestureDetector(
                 onTap: () async {
                   final repo = ref.read(taskRepositoryProvider);
@@ -224,24 +267,24 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                   await repo?.updateTaskStatus(task.id, newStatus);
                 },
                 child: Container(
-                  margin: const EdgeInsets.only(top: 2, right: 12),
-                  width: 22,
-                  height: 22,
+                  margin: const EdgeInsets.only(right: 10),
+                  width: 20,
+                  height: 20,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: isDone ? AppColors.success : Colors.transparent,
                     border: Border.all(
                       color: isDone ? AppColors.success : AppColors.textMuted,
-                      width: 2,
+                      width: 1.8,
                     ),
                   ),
                   child: isDone
-                      ? const Icon(Icons.check, size: 14, color: Color(0xFF0E1015))
+                      ? const Icon(Icons.check, size: 13, color: Colors.white)
                       : null,
                 ),
               ),
 
-              // Task Details
+              // Title and badges
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -249,56 +292,21 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                     Text(
                       task.title,
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: isDone ? AppColors.textMuted : AppColors.textPrimary,
                         decoration: isDone ? TextDecoration.lineThrough : null,
                       ),
                     ),
-                    if (task.description != null && task.description!.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        task.description!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDone ? AppColors.textMuted : AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Wrap(
                       spacing: 6,
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        // Assignee Pill
                         if (task.assignedTo != null && task.assignedTo!.isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceLight,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.person_outline, size: 11, color: AppColors.textMuted),
-                                const SizedBox(width: 4),
-                                Text(
-                                  task.assignedTo!,
-                                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                        // Priority Badge
+                          _buildAssigneeBadge(task.assignedTo!),
                         _buildPriorityChip(task.priority),
-
-                        // Due Date Badge
                         if (task.dueDate != null)
                           _buildDueDateBadge(task.dueDate!, isDone),
                       ],
@@ -314,32 +322,62 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     );
   }
 
+  Widget _buildAssigneeBadge(String name) {
+    Color color = AppColors.primary;
+    if (name.toLowerCase().contains('toby')) color = AppColors.memberToby;
+    else if (name.toLowerCase().contains('zeke')) color = AppColors.memberZeke;
+    else if (name.toLowerCase().contains('taya')) color = AppColors.memberTaya;
+    else if (name.toLowerCase().contains('ewen')) color = AppColors.memberEwen;
+    else if (name.toLowerCase().contains('rhys')) color = AppColors.memberRhys;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 4,
+            backgroundColor: color,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            name,
+            style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPriorityChip(String priority) {
     Color color;
-    String label = priority.toUpperCase();
     switch (priority.toLowerCase()) {
       case 'urgent':
         color = AppColors.error;
         break;
       case 'high':
-        color = const Color(0xFFF97316);
+        color = const Color(0xFFFB923C); // Vibrant Orange
         break;
       case 'medium':
-        color = const Color(0xFF60A5FA);
+        color = AppColors.secondary; // Cyan
         break;
       default:
         color = AppColors.textMuted;
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
-        label,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.3),
+        priority.toUpperCase(),
+        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.3),
       ),
     );
   }
@@ -353,7 +391,7 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     if (diff == 0) {
       text = 'Today';
     } else if (diff == 1) {
-      text = 'Tomorrow';
+      text = 'Tmrw';
     } else if (diff < 0) {
       text = 'Overdue';
     } else {
@@ -365,12 +403,12 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.calendar_today, size: 11, color: color),
+        Icon(Icons.calendar_today, size: 10, color: color),
         const SizedBox(width: 3),
         Text(
           text,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 10,
             color: color,
             fontWeight: isOverdue ? FontWeight.bold : FontWeight.w500,
           ),

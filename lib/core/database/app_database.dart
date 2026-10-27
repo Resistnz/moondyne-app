@@ -44,38 +44,46 @@ class AppDatabase extends _$AppDatabase {
         }
       },
       beforeOpen: (details) async {
-        // Seed default band members if empty
-        final count = await (select(bandMembers)..limit(1)).get();
-        if (count.isEmpty) {
-          await batch((b) {
-            b.insertAll(bandMembers, [
-              BandMembersCompanion.insert(
-                id: 'member_toby',
-                name: 'Toby',
-                role: 'Guitar / Band Lead',
-                email: const Value('toby@moondyne.band'),
-                avatarColorValue: const Value(0xFF6366F1),
-              ),
-              BandMembersCompanion.insert(
-                id: 'member_bass',
-                name: 'Bass',
-                role: 'Bass / Vocals',
-                avatarColorValue: const Value(0xFF06B6D4),
-              ),
-              BandMembersCompanion.insert(
-                id: 'member_drums',
-                name: 'Drums',
-                role: 'Drums',
-                avatarColorValue: const Value(0xFFF59E0B),
-              ),
-              BandMembersCompanion.insert(
-                id: 'member_vocals',
-                name: 'Vocals',
-                role: 'Lead Vocals',
-                avatarColorValue: const Value(0xFFA855F7),
-              ),
-            ]);
-          });
+        // Clean up legacy placeholder IDs if present
+        await (delete(bandMembers)..where((t) => t.id.isIn(['member_bass', 'member_drums', 'member_vocals', 'member_lead']))).go();
+
+        // Canonical Moondyne band members: Toby (Guitar), Zeke (Guitar), Taya (Vocals), Ewen (Drums), Rhys (Bass)
+        final canonicalMembers = [
+          BandMembersCompanion.insert(
+            id: 'member_toby',
+            name: 'Toby',
+            role: 'Guitar',
+            email: const Value('toby@moondyne.band'),
+            avatarColorValue: const Value(0xFF6366F1), // Indigo
+          ),
+          BandMembersCompanion.insert(
+            id: 'member_zeke',
+            name: 'Zeke',
+            role: 'Guitar',
+            avatarColorValue: const Value(0xFF06B6D4), // Cyan
+          ),
+          BandMembersCompanion.insert(
+            id: 'member_taya',
+            name: 'Taya',
+            role: 'Vocals',
+            avatarColorValue: const Value(0xFFA855F7), // Purple
+          ),
+          BandMembersCompanion.insert(
+            id: 'member_ewen',
+            name: 'Ewen',
+            role: 'Drums',
+            avatarColorValue: const Value(0xFFF59E0B), // Amber
+          ),
+          BandMembersCompanion.insert(
+            id: 'member_rhys',
+            name: 'Rhys',
+            role: 'Bass',
+            avatarColorValue: const Value(0xFF10B981), // Emerald
+          ),
+        ];
+
+        for (final m in canonicalMembers) {
+          await into(bandMembers).insertOnConflictUpdate(m);
         }
       },
     );

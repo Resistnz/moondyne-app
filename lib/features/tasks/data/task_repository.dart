@@ -22,7 +22,10 @@ class TaskRepository {
     }
 
     query.orderBy([
-      (t) => OrderingTerm.asc(t.status),
+      (t) => OrderingTerm(
+            expression: t.status.equals('done'),
+            mode: OrderingMode.asc,
+          ),
       (t) => OrderingTerm.asc(t.dueDate),
     ]);
 

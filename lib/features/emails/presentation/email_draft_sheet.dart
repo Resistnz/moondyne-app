@@ -360,7 +360,7 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                     controller: _draftController,
                     maxLines: 12,
                     decoration: const InputDecoration(
-                      labelText: 'Review & Edit Response Before Sending',
+                      hintText: 'Edit reply...',
                       alignLabelWithHint: true,
                     ),
                   ),
@@ -384,7 +384,7 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                   const Icon(Icons.assignment_ind_outlined, size: 16, color: AppColors.textMuted),
                   const SizedBox(width: 8),
                   Text(
-                    _assignedMember != null ? 'Assigned: $_assignedMember' : 'Currently Unassigned',
+                    _assignedMember != null ? 'Assigned: $_assignedMember' : 'Unassigned',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -392,15 +392,10 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                     ),
                   ),
                   const Spacer(),
-                  OutlinedButton.icon(
+                  OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    ),
-                    icon: const Icon(Icons.touch_app, size: 13, color: AppColors.primary),
-                    label: Text(
-                      _assignedMember == activeMember ? 'Assigned to You' : 'Assign to Me ($activeMember)',
-                      style: const TextStyle(fontSize: 11),
                     ),
                     onPressed: () async {
                       final repo = ref.read(taskRepositoryProvider);
@@ -409,12 +404,16 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('Task assigned to $activeMember'),
+                            content: Text('Assigned to $activeMember'),
                             backgroundColor: AppColors.success,
                           ),
                         );
                       }
                     },
+                    child: Text(
+                      _assignedMember == activeMember ? 'Assigned' : 'Claim ($activeMember)',
+                      style: const TextStyle(fontSize: 11),
+                    ),
                   ),
                 ],
               ),
@@ -440,7 +439,7 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                   icon: _isSending
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                       : const Icon(Icons.send),
-                  label: Text(_isSending ? 'Sending...' : 'Confirm & Send Email'),
+                  label: Text(_isSending ? 'Sending...' : 'Send'),
                   onPressed: _isSending ? null : _sendReply,
                 ),
               ),

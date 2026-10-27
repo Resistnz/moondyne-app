@@ -23,33 +23,32 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Gigs & Performances'),
+        title: const Text('Gigs'),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add, size: 20),
-        label: const Text('Book Gig', style: TextStyle(fontWeight: FontWeight.bold)),
+      floatingActionButton: FloatingActionButton(
         onPressed: () {
           showDialog(
             context: context,
             builder: (_) => const GigEditDialog(),
           );
         },
+        child: const Icon(Icons.add, size: 24),
       ),
       body: Column(
         children: [
           // Filter Tabs (Upcoming vs Past)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
             child: Row(
               children: [
                 Expanded(
-                  child: _buildTabButton('Upcoming Shows', _showUpcomingOnly, () {
+                  child: _buildTabButton('Upcoming', _showUpcomingOnly, () {
                     setState(() => _showUpcomingOnly = true);
                   }),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _buildTabButton('Past Shows', !_showUpcomingOnly, () {
+                  child: _buildTabButton('Past', !_showUpcomingOnly, () {
                     setState(() => _showUpcomingOnly = false);
                   }),
                 ),
@@ -75,11 +74,11 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.event_busy, size: 40, color: AppColors.textMuted),
-                        const SizedBox(height: 12),
+                        const Icon(Icons.stadium_outlined, size: 36, color: AppColors.textMuted),
+                        const SizedBox(height: 10),
                         Text(
-                          _showUpcomingOnly ? 'No upcoming gigs booked.' : 'No past gig history recorded.',
-                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 15),
+                          _showUpcomingOnly ? 'No Upcoming Gigs' : 'No Past Shows',
+                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -109,19 +108,19 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withValues(alpha: 0.15) : AppColors.surface,
+          color: isSelected ? AppColors.secondary.withValues(alpha: 0.18) : AppColors.surface,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
+          border: Border.all(color: isSelected ? AppColors.secondary : AppColors.border),
         ),
         alignment: Alignment.center,
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? AppColors.primary : AppColors.textMuted,
+            color: isSelected ? AppColors.secondary : AppColors.textMuted,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            fontSize: 13,
+            fontSize: 12,
           ),
         ),
       ),
@@ -135,7 +134,7 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         onTap: () {
           Navigator.push(
             context,
@@ -149,29 +148,30 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Date Box
+              // Date Box (Electric Cyan Accent)
               Container(
-                width: 50,
+                width: 46,
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceLight,
+                  color: AppColors.secondary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: AppColors.secondary.withValues(alpha: 0.25)),
                 ),
                 child: Column(
                   children: [
                     Text(
                       monthStr,
                       style: const TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 10,
+                        color: AppColors.secondary,
+                        fontSize: 9,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
                       ),
                     ),
                     Text(
                       dayStr,
                       style: const TextStyle(
-                        fontSize: 17,
+                        fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: AppColors.textPrimary,
                       ),
@@ -191,7 +191,7 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
                         Expanded(
                           child: Text(
                             gig.title,
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                           ),
                         ),
                         if (gig.payAmount > 0)
@@ -200,15 +200,15 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
                             style: const TextStyle(
                               color: AppColors.success,
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                              fontSize: 13,
                             ),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Row(
                       children: [
-                        const Icon(Icons.location_on, size: 12, color: AppColors.textMuted),
+                        const Icon(Icons.location_on, size: 11, color: AppColors.textMuted),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
@@ -225,45 +225,29 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
                       runSpacing: 4,
                       children: [
                         if (gig.loadInTime != null)
-                          _buildMiniBadge(Icons.move_to_inbox, 'Load ${DateFormat("h:mm a").format(gig.loadInTime!)}'),
+                          _buildMiniBadge(Icons.move_to_inbox, DateFormat("h:mm a").format(gig.loadInTime!), AppColors.secondary),
                         if (gig.callTime != null)
-                          _buildMiniBadge(Icons.alarm, 'Call ${DateFormat("h:mm a").format(gig.callTime!)}'),
+                          _buildMiniBadge(Icons.alarm, DateFormat("h:mm a").format(gig.callTime!), AppColors.warning),
                         if (gig.setStartTime != null)
-                          _buildMiniBadge(Icons.music_note, 'Set ${DateFormat("h:mm a").format(gig.setStartTime!)}'),
+                          _buildMiniBadge(Icons.play_circle_outline, DateFormat("h:mm a").format(gig.setStartTime!), AppColors.accent),
                         if (!gig.gigDate.isAfter(DateTime.now())) ...[
                           if (!gig.isPaid)
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                               decoration: BoxDecoration(
-                                color: AppColors.warning.withValues(alpha: 0.15),
+                                color: AppColors.warning.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: AppColors.warning.withValues(alpha: 0.35), width: 0.5),
                               ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.pending_actions, size: 10, color: AppColors.warning),
-                                  SizedBox(width: 4),
-                                  Text('Pending Invoice', style: TextStyle(color: AppColors.warning, fontSize: 10, fontWeight: FontWeight.bold)),
-                                ],
-                              ),
+                              child: const Text('Pending', style: TextStyle(color: AppColors.warning, fontSize: 9, fontWeight: FontWeight.bold)),
                             )
                           else
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                               decoration: BoxDecoration(
-                                color: AppColors.success.withValues(alpha: 0.15),
+                                color: AppColors.success.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: AppColors.success.withValues(alpha: 0.35), width: 0.5),
                               ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.check, size: 10, color: AppColors.success),
-                                  SizedBox(width: 4),
-                                  Text('Paid', style: TextStyle(color: AppColors.success, fontSize: 10, fontWeight: FontWeight.bold)),
-                                ],
-                              ),
+                              child: const Text('Paid', style: TextStyle(color: AppColors.success, fontSize: 9, fontWeight: FontWeight.bold)),
                             ),
                         ],
                       ],
@@ -278,20 +262,19 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
     );
   }
 
-  Widget _buildMiniBadge(IconData icon, String text) {
+  Widget _buildMiniBadge(IconData icon, String text, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
+        color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border, width: 0.5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 10, color: AppColors.textMuted),
-          const SizedBox(width: 4),
-          Text(text, style: const TextStyle(color: AppColors.textMuted, fontSize: 10)),
+          Icon(icon, size: 10, color: color),
+          const SizedBox(width: 3),
+          Text(text, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w600)),
         ],
       ),
     );
