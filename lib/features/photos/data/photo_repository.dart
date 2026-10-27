@@ -170,6 +170,8 @@ class PhotoRepository {
     try {
       final serverUrl = await _storage.getServerUrl();
       final token = await _storage.getServerAuthToken();
+      final immichToken = await _storage.getImmichToken();
+      final immichUrl = await _storage.getImmichUrl();
 
       final queryParams = <String, String>{
         'page': '1',
@@ -181,11 +183,21 @@ class PhotoRepository {
       if (tag != null && tag.isNotEmpty) queryParams['tag'] = tag;
       if (type != null && type.isNotEmpty) queryParams['type'] = type;
 
+      final headers = <String, String>{
+        'Authorization': 'Bearer $token',
+      };
+      if (immichToken != null && immichToken.isNotEmpty) {
+        headers['x-immich-api-key'] = immichToken;
+      }
+      if (immichUrl.isNotEmpty) {
+        headers['x-immich-url'] = immichUrl;
+      }
+
       final uri = Uri.parse('$serverUrl/api/photos/feed').replace(queryParameters: queryParams);
       final res = await http.get(
         uri,
-        headers: {'Authorization': 'Bearer $token'},
-      ).timeout(const Duration(seconds: 8));
+        headers: headers,
+      ).timeout(const Duration(seconds: 12));
 
       final body = res.body.trim();
       if (res.statusCode == 200 && (body.startsWith('{') || body.startsWith('['))) {
@@ -207,24 +219,48 @@ class PhotoRepository {
 
         if (immichToken != null && immichToken.isNotEmpty) {
           final searchUri = Uri.parse('$immichUrl/api/search/metadata');
-          final res = await http.post(
-            searchUri,
-            headers: {
-              'x-api-key': immichToken,
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-            },
-            body: jsonEncode({
-              'page': page,
-              'size': 100,
-              if (type != null && type.isNotEmpty) 'type': type,
-            }),
-          ).timeout(const Duration(seconds: 8));
+          http.Response? res;
 
-          if (res.statusCode == 200) {
+          try {
+            res = await http.post(
+              searchUri,
+              headers: {
+                'x-api-key': immichToken,
+                'Authorization': 'Bearer $immichToken',
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+              },
+              body: jsonEncode({
+                'take': 1000,
+                'order': 'desc',
+                'withExif': true,
+                if (type != null && type.isNotEmpty) 'type': type,
+              }),
+            ).timeout(const Duration(seconds: 10));
+          } catch (_) {}
+
+          // Fallback to /api/asset if search/metadata fails or returns error
+          if (res == null || res.statusCode != 200) {
+            try {
+              res = await http.get(
+                Uri.parse('$immichUrl/api/asset'),
+                headers: {
+                  'x-api-key': immichToken,
+                  'Authorization': 'Bearer $immichToken',
+                  'Accept': 'application/json',
+                },
+              ).timeout(const Duration(seconds: 10));
+            } catch (_) {}
+          }
+
+          if (res != null && res.statusCode == 200) {
             final data = jsonDecode(res.body);
-            final assetsObj = data['assets'] as Map<String, dynamic>? ?? {};
-            final itemsJson = assetsObj['items'] as List<dynamic>? ?? [];
+            List<dynamic> itemsJson = [];
+            if (data is Map && data['assets'] is Map && data['assets']['items'] is List) {
+              itemsJson = data['assets']['items'] as List<dynamic>;
+            } else if (data is List) {
+              itemsJson = data;
+            }
 
             for (final item in itemsJson) {
               final m = item as Map<String, dynamic>;
@@ -670,15 +706,57 @@ class PhotoRepository {
     try {
       final serverUrl = await _storage.getServerUrl();
       final token = await _storage.getServerAuthToken();
+      final immichToken = await _storage.getImmichToken();
+      final immichUrl = await _storage.getImmichUrl();
+      final immichEmail = await _storage.getImmichUserEmail();
+
       final res = await http.post(
         Uri.parse('$serverUrl/api/photos/sync-immich'),
-        headers: {'Authorization': 'Bearer $token'},
-      ).timeout(const Duration(seconds: 12));
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          if (immichToken != null && immichToken.isNotEmpty) 'apiKey': immichToken,
+          if (immichUrl.isNotEmpty) 'immichUrl': immichUrl,
+          if (immichEmail != null && immichEmail.isNotEmpty) 'userEmail': immichEmail,
+        }),
+      ).timeout(const Duration(seconds: 20));
+
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body);
-        return (data['totalAssets'] as num?)?.toInt() ?? 0;
+        final count = (data['totalAssets'] as num?)?.toInt() ?? 0;
+        if (count > 0) return count;
       }
     } catch (_) {}
+
+    // Fallback: direct Immich check on phone if server returned 0
+    try {
+      final immichToken = await _storage.getImmichToken();
+      final immichUrl = await _storage.getImmichUrl();
+      if (immichToken != null && immichToken.isNotEmpty) {
+        final res = await http.post(
+          Uri.parse('$immichUrl/api/search/metadata'),
+          headers: {
+            'x-api-key': immichToken,
+            'Authorization': 'Bearer $immichToken',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'take': 1000,
+            'order': 'desc',
+            'withExif': true,
+          }),
+        ).timeout(const Duration(seconds: 10));
+
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body);
+          final items = (data['assets']?['items'] as List?) ?? (data is List ? data : []);
+          return items.length;
+        }
+      }
+    } catch (_) {}
+
     return 0;
   }
 

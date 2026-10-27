@@ -325,58 +325,110 @@ async function forwardToImmich(
   }
 }
 
+// Helper: Get candidate base URLs for Immich
+function getImmichCandidateUrls(): string[] {
+  const configured = immichConfig.immichUrl.replace(/\/+$/, '');
+  const candidates: string[] = [configured];
+
+  // If pointing to the VM host or loopback, test internal ports and docker network gateways
+  if (
+    configured.includes('152.67.103.169') ||
+    configured.includes('localhost') ||
+    configured.includes('127.0.0.1')
+  ) {
+    candidates.push('http://127.0.0.1:2283');
+    candidates.push('http://localhost:2283');
+    candidates.push('http://172.17.0.1:2283');
+    candidates.push('http://host.docker.internal:2283');
+  }
+
+  return [...new Set(candidates)];
+}
+
 // Fetch and index all existing assets from Immich
 async function syncImmichLibrary(): Promise<number> {
   if (!immichConfig.apiKey) {
+    console.warn('[Moondyne Sync Server] Cannot sync Immich: No API key configured');
     return 0;
   }
 
   try {
-    const baseUrl = immichConfig.immichUrl.replace(/\/+$/, '');
-    console.log(`[Moondyne Sync Server] Querying Immich library at ${baseUrl}...`);
-
+    const candidateUrls = getImmichCandidateUrls();
     let rawAssets: any[] = [];
+    let successfulBaseUrl = '';
 
-    // Method 1: Search metadata endpoint
-    try {
-      const searchRes = await fetch(`${baseUrl}/api/search/metadata`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getImmichHeaders(),
-        },
-        body: JSON.stringify({
-          take: 1000,
-          order: 'desc',
-          withExif: true,
-        }),
-      });
+    for (const baseUrl of candidateUrls) {
+      try {
+        console.log(`[Moondyne Sync Server] Attempting Immich sync at ${baseUrl}...`);
 
-      if (searchRes.ok) {
-        const data: any = await searchRes.json();
-        if (data.assets?.items && Array.isArray(data.assets.items)) {
-          rawAssets = data.assets.items;
-        } else if (Array.isArray(data)) {
-          rawAssets = data;
+        // Method 1: Search metadata endpoint
+        try {
+          const searchRes = await fetch(`${baseUrl}/api/search/metadata`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...getImmichHeaders(),
+            },
+            body: JSON.stringify({
+              take: 1000,
+              order: 'desc',
+              withExif: true,
+            }),
+          });
+
+          if (searchRes.ok) {
+            const data: any = await searchRes.json();
+            if (data.assets?.items && Array.isArray(data.assets.items)) {
+              rawAssets = data.assets.items;
+            } else if (Array.isArray(data)) {
+              rawAssets = data;
+            }
+          }
+        } catch (_) {}
+
+        // Method 2: Direct /api/asset endpoint
+        if (rawAssets.length === 0) {
+          try {
+            const assetRes = await fetch(`${baseUrl}/api/asset`, {
+              headers: getImmichHeaders(),
+            });
+            if (assetRes.ok) {
+              const data: any = await assetRes.json();
+              if (Array.isArray(data)) {
+                rawAssets = data;
+              }
+            }
+          } catch (_) {}
         }
+
+        // Method 3: Direct /api/assets endpoint
+        if (rawAssets.length === 0) {
+          try {
+            const assetsRes = await fetch(`${baseUrl}/api/assets`, {
+              headers: getImmichHeaders(),
+            });
+            if (assetsRes.ok) {
+              const data: any = await assetsRes.json();
+              if (Array.isArray(data)) {
+                rawAssets = data;
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (rawAssets.length > 0) {
+          successfulBaseUrl = baseUrl;
+          console.log(`[Moondyne Sync Server] Found ${rawAssets.length} assets via Immich at ${baseUrl}`);
+          break;
+        }
+      } catch (err) {
+        console.warn(`[Moondyne Sync Server] Candidate Immich URL failed (${baseUrl}):`, err);
       }
-    } catch (e) {
-      console.warn('[Moondyne Sync Server] Method 1 (search/metadata) failed, trying fallback...');
     }
 
-    // Method 2: Direct /api/assets fallback
-    if (rawAssets.length === 0) {
-      try {
-        const assetsRes = await fetch(`${baseUrl}/api/assets`, {
-          headers: getImmichHeaders(),
-        });
-        if (assetsRes.ok) {
-          const data: any = await assetsRes.json();
-          if (Array.isArray(data)) {
-            rawAssets = data;
-          }
-        }
-      } catch (_) {}
+    if (successfulBaseUrl && successfulBaseUrl !== immichConfig.immichUrl) {
+      immichConfig.immichUrl = successfulBaseUrl;
+      saveImmichConfig();
     }
 
     if (rawAssets.length > 0) {
@@ -859,8 +911,22 @@ app.post('/api/photos/immich-login', authMiddleware, async (req: Request, res: R
   }
 });
 
-// Force library re-sync
+// Force library re-sync (can accept credentials from client if server has none)
 app.post('/api/photos/sync-immich', authMiddleware, async (req: Request, res: Response) => {
+  const { apiKey, immichUrl, userEmail } = req.body || {};
+  if (apiKey && typeof apiKey === 'string' && apiKey.trim().length > 0) {
+    immichConfig.apiKey = apiKey.trim();
+  }
+  if (immichUrl && typeof immichUrl === 'string' && immichUrl.trim().length > 0) {
+    immichConfig.immichUrl = immichUrl.trim();
+  }
+  if (userEmail && typeof userEmail === 'string' && userEmail.trim().length > 0) {
+    immichConfig.userEmail = userEmail.trim();
+  }
+  if (apiKey || immichUrl || userEmail) {
+    saveImmichConfig();
+  }
+
   const count = await syncImmichLibrary();
   res.json({
     success: true,
@@ -977,6 +1043,15 @@ app.get('/api/photos/feed', authMiddleware, async (req: Request, res: Response) 
     limit?: string;
     type?: string;
   };
+
+  // Adopt client Immich key if server doesn't have one configured yet
+  const clientApiKey = (req.headers['x-immich-api-key'] as string) || '';
+  const clientImmichUrl = (req.headers['x-immich-url'] as string) || '';
+  if (clientApiKey && !immichConfig.apiKey) {
+    immichConfig.apiKey = clientApiKey.trim();
+    if (clientImmichUrl) immichConfig.immichUrl = clientImmichUrl.trim();
+    saveImmichConfig();
+  }
 
   // Auto-sync Immich library if empty or if 5 minutes have passed
   if (immichConfig.apiKey && (immichAssetsCache.length === 0 || Date.now() - lastImmichSyncTimestamp > 300000)) {

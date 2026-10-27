@@ -290,119 +290,125 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_a_photo),
-        label: const Text('Upload'),
-        onPressed: () async {
-          await PhotoUploadSheet.show(context);
-          _loadFeed(refresh: true);
-        },
+      floatingActionButton: SafeArea(
+        top: false,
+        bottom: true,
+        child: FloatingActionButton.extended(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.add_a_photo),
+          label: const Text('Upload'),
+          onPressed: () async {
+            await PhotoUploadSheet.show(context);
+            _loadFeed(refresh: true);
+          },
+        ),
       ),
-      body: RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: () async => _loadFeed(refresh: true),
-        child: Column(
-          children: [
-            // Immich Connection Prompt Banner (if not connected yet)
-            if (!_hasImmichConnected)
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+      body: SafeArea(
+        top: false,
+        bottom: true,
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () async => _loadFeed(refresh: true),
+          child: Column(
+            children: [
+              // Immich Connection Prompt Banner (if not connected yet)
+              if (!_hasImmichConnected)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.cloud_outlined, color: AppColors.accent, size: 20),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Connect Immich account to view all existing stage photos & videos.',
+                          style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
+                        ),
+                      ),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.accent,
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        ),
+                        onPressed: _showImmichLoginDialog,
+                        child: const Text('Sign In', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
                 ),
+
+              // Search Bar with People, Venues, and Item keywords
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                child: TextField(
+                  controller: _searchController,
+                  decoration: InputDecoration(
+                    hintText: 'Search people, venues, gear (e.g. drums, toby)...',
+                    prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, size: 18),
+                            onPressed: () {
+                              _searchController.clear();
+                              _onSearchChanged('');
+                            },
+                          )
+                        : null,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    fillColor: AppColors.surface,
+                    filled: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                  ),
+                  onChanged: _onSearchChanged,
+                ),
+              ),
+
+              // Quick Filters (Type & Instant Keywords)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Row(
                   children: [
-                    const Icon(Icons.cloud_outlined, color: AppColors.accent, size: 20),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'Connect Immich account to view all existing stage photos & videos.',
-                        style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
-                      ),
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.accent,
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      ),
-                      onPressed: _showImmichLoginDialog,
-                      child: const Text('Sign In', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    ),
+                    _buildTypeChip(null, 'All'),
+                    _buildTypeChip('IMAGE', 'Photos'),
+                    _buildTypeChip('VIDEO', 'Videos'),
+                    const SizedBox(width: 8),
+                    Container(width: 1, height: 20, color: AppColors.border),
+                    const SizedBox(width: 8),
+                    _buildQuickSearchChip('Drums'),
+                    _buildQuickSearchChip('Guitar'),
+                    _buildQuickSearchChip('Stage'),
+                    _buildQuickSearchChip('Crowd'),
+                    _buildQuickSearchChip('BTS'),
                   ],
                 ),
               ),
 
-            // Search Bar with People, Venues, and Item keywords
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-              child: TextField(
-                controller: _searchController,
-                decoration: InputDecoration(
-                  hintText: 'Search people, venues, gear (e.g. drums, toby, indi)...',
-                  prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear, size: 18),
-                          onPressed: () {
-                            _searchController.clear();
-                            _onSearchChanged('');
-                          },
-                        )
-                      : null,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  fillColor: AppColors.surface,
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.border),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.border),
-                  ),
-                ),
-                onChanged: _onSearchChanged,
+              // Main Feed View
+              Expanded(
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
+                    : _photos.isEmpty
+                        ? _buildEmptyState()
+                        : _buildAllPhotosGrid(_photos),
               ),
-            ),
-
-            // Quick Filters (Type & Instant Keywords)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
-                children: [
-                  _buildTypeChip(null, 'All'),
-                  _buildTypeChip('IMAGE', 'Photos'),
-                  _buildTypeChip('VIDEO', 'Videos'),
-                  const SizedBox(width: 8),
-                  Container(width: 1, height: 20, color: AppColors.border),
-                  const SizedBox(width: 8),
-                  _buildQuickSearchChip('Drums'),
-                  _buildQuickSearchChip('Guitar'),
-                  _buildQuickSearchChip('Stage'),
-                  _buildQuickSearchChip('Crowd'),
-                  _buildQuickSearchChip('BTS'),
-                  _buildQuickSearchChip('Indi'),
-                  _buildQuickSearchChip('South Street'),
-                ],
-              ),
-            ),
-
-            // Main Feed View
-            Expanded(
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-                  : _photos.isEmpty
-                      ? _buildEmptyState()
-                      : _buildAllPhotosGrid(_photos),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
