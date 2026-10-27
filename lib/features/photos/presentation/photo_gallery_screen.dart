@@ -69,7 +69,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
     try {
       final res = await repo.fetchFeed(
         page: page,
-        limit: 100,
+        limit: 500,
         search: _searchQuery.isNotEmpty ? _searchQuery : null,
         tag: _selectedTagFilter,
         type: _typeFilter,
