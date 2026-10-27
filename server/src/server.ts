@@ -106,6 +106,9 @@ interface BandPhoto {
   uploadedAt: string;
   tags: string[];
   immichAssetId?: string | null;
+  thumbnailUrl?: string | null;
+  previewUrl?: string | null;
+  downloadUrl?: string | null;
   serverUpdatedAt: string;
 }
 
@@ -510,6 +513,28 @@ async function syncImmichLibrary(): Promise<number> {
           if (!tags.includes(m.toLowerCase())) tags.push(m.toLowerCase());
         }
 
+        // 7. Immich Smart Info (CLIP AI visual detection e.g. "drum", "guitar", "stage", "crowd")
+        if (item.smartInfo) {
+          if (Array.isArray(item.smartInfo.tags)) {
+            for (const st of item.smartInfo.tags) {
+              if (typeof st === 'string' && st.trim()) {
+                const sCleaned = st.trim().toLowerCase();
+                tags.push(sCleaned);
+                if (!sCleaned.startsWith('#')) tags.push(`#${sCleaned}`);
+              }
+            }
+          }
+          if (Array.isArray(item.smartInfo.objects)) {
+            for (const obj of item.smartInfo.objects) {
+              if (typeof obj === 'string' && obj.trim()) {
+                const oCleaned = obj.trim().toLowerCase();
+                tags.push(oCleaned);
+                if (!oCleaned.startsWith('#')) tags.push(`#${oCleaned}`);
+              }
+            }
+          }
+        }
+
         // Extract gigId
         let gigId: string | null = null;
         const gigTag = tags.find((t) => t.startsWith('#gig:'));
@@ -535,6 +560,8 @@ async function syncImmichLibrary(): Promise<number> {
           uploader = item.owner.name;
         }
 
+        const cleanBase = (successfulBaseUrl || immichConfig.immichUrl).replace(/\/+$/, '');
+
         mapped.push({
           id: `immich_${item.id}`,
           immichAssetId: item.id,
@@ -549,6 +576,9 @@ async function syncImmichLibrary(): Promise<number> {
           tags,
           gigId,
           venue,
+          thumbnailUrl: `${cleanBase}/api/assets/${item.id}/thumbnail?size=thumbnail`,
+          previewUrl: `${cleanBase}/api/assets/${item.id}/thumbnail?size=preview`,
+          downloadUrl: `${cleanBase}/api/assets/${item.id}/original`,
           serverUpdatedAt: new Date().toISOString(),
         });
       }
