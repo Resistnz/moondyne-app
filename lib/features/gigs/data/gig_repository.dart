@@ -12,9 +12,10 @@ class GigWithSetlist {
 
 class GigRepository {
   final AppDatabase _db;
+  final void Function()? onDataChanged;
   final _uuid = const Uuid();
 
-  GigRepository(this._db);
+  GigRepository(this._db, {this.onDataChanged});
 
   Stream<List<Gig>> watchAllGigs({bool upcomingOnly = false}) {
     final query = _db.select(_db.gigs);
@@ -94,6 +95,7 @@ class GigRepository {
             syncStatus: const Value('pending'),
           ),
         );
+    onDataChanged?.call();
     return id;
   }
 
@@ -104,6 +106,7 @@ class GigRepository {
         syncStatus: const Value('pending'),
       ),
     );
+    onDataChanged?.call();
   }
 
   Future<void> markGigPaymentStatus(String gigId, bool isPaid) async {
@@ -114,6 +117,7 @@ class GigRepository {
         syncStatus: const Value('pending'),
       ),
     );
+    onDataChanged?.call();
   }
 
   Future<void> deleteGig(String gigId) async {
@@ -129,6 +133,7 @@ class GigRepository {
     // Delete setlists first
     await (_db.delete(_db.gigSetlists)..where((t) => t.gigId.equals(gigId))).go();
     await (_db.delete(_db.gigs)..where((t) => t.id.equals(gigId))).go();
+    onDataChanged?.call();
   }
 
   /// Sets or replaces the complete setlist for a gig
@@ -171,6 +176,7 @@ class GigRepository {
         }
       }
     });
+    onDataChanged?.call();
   }
 
   /// Seed gigs and past setlists from BandHQ database

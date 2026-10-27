@@ -5,9 +5,10 @@ import '../../../core/database/initial_moondyne_data.dart';
 
 class TaskRepository {
   final AppDatabase _db;
+  final void Function()? onDataChanged;
   final _uuid = const Uuid();
 
-  TaskRepository(this._db);
+  TaskRepository(this._db, {this.onDataChanged});
 
   Stream<List<Task>> watchAllTasks({String? statusFilter, String? assignedToFilter}) {
     final query = _db.select(_db.tasks);
@@ -63,6 +64,7 @@ class TaskRepository {
             syncStatus: const Value('pending'),
           ),
         );
+    onDataChanged?.call();
     return id;
   }
 
@@ -76,6 +78,7 @@ class TaskRepository {
         syncStatus: const Value('pending'),
       ),
     );
+    onDataChanged?.call();
   }
 
   Future<void> assignTask(String id, String memberName) async {
@@ -86,6 +89,7 @@ class TaskRepository {
         syncStatus: const Value('pending'),
       ),
     );
+    onDataChanged?.call();
   }
 
   Future<void> updateTask(TasksCompanion task) async {
@@ -95,6 +99,7 @@ class TaskRepository {
         syncStatus: const Value('pending'),
       ),
     );
+    onDataChanged?.call();
   }
 
   Future<void> deleteTask(String id) async {
@@ -108,6 +113,7 @@ class TaskRepository {
           ),
         );
     await (_db.delete(_db.tasks)..where((t) => t.id.equals(id))).go();
+    onDataChanged?.call();
   }
 
   /// Initial seed tasks from BandHQ roadmap

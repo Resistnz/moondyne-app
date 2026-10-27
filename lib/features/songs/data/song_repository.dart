@@ -5,9 +5,10 @@ import '../../../core/database/initial_moondyne_data.dart';
 
 class SongRepository {
   final AppDatabase _db;
+  final void Function()? onDataChanged;
   final _uuid = const Uuid();
 
-  SongRepository(this._db);
+  SongRepository(this._db, {this.onDataChanged});
 
   Stream<List<Song>> watchAllSongs({bool includeArchived = false}) {
     final query = _db.select(_db.songs);
@@ -96,6 +97,7 @@ class SongRepository {
             syncStatus: const Value('pending'),
           ),
         );
+    onDataChanged?.call();
     return id;
   }
 
@@ -106,6 +108,7 @@ class SongRepository {
         syncStatus: const Value('pending'),
       ),
     );
+    onDataChanged?.call();
   }
 
   Future<void> incrementTimesPlayed(String id) async {
@@ -118,6 +121,7 @@ class SongRepository {
           syncStatus: const Value('pending'),
         ),
       );
+      onDataChanged?.call();
     }
   }
 
@@ -129,6 +133,7 @@ class SongRepository {
         syncStatus: const Value('pending'),
       ),
     );
+    onDataChanged?.call();
   }
 
   Future<void> deleteSong(String id) async {
@@ -142,6 +147,7 @@ class SongRepository {
           ),
         );
     await (_db.delete(_db.songs)..where((t) => t.id.equals(id))).go();
+    onDataChanged?.call();
   }
 
   /// Initial seed for Moondyne repertoire from BandHQ database

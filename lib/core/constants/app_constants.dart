@@ -14,6 +14,7 @@ class AppConstants {
   static const String keyServerAuthToken = 'moondyne_sync_auth_token';
   static const String keyActiveMemberId = 'moondyne_active_member_id';
   static const String keyGoogleUserEmail = 'moondyne_google_user_email';
+  static const String keyLastSyncTime = 'moondyne_last_sync_time';
 
   // Notification Channel IDs
   static const String gigChannelId = 'moondyne_gigs_channel';

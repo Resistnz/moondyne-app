@@ -44,7 +44,15 @@ class SyncService {
 
   WebSocketChannel? _wsChannel;
   Timer? _periodicSyncTimer;
-  final StreamController<SyncStatusState> _statusController = StreamController<SyncStatusState>.broadcast();
+  Timer? _wsReconnectTimer;
+  Timer? _wsPingTimer;
+  Timer? _debounceTimer;
+
+  bool _isDisposed = false;
+  bool _syncRequestedWhileSyncing = false;
+
+  final StreamController<SyncStatusState> _statusController =
+      StreamController<SyncStatusState>.broadcast();
 
   SyncStatusState _state = const SyncStatusState();
   SyncStatusState get state => _state;
@@ -52,19 +60,47 @@ class SyncService {
 
   SyncService(this._db, this._storage) {
     _statusController.add(_state);
-    // Auto-sync every 30 seconds when app is open
+
+    // Initialize persisted lastSyncTime
+    _initLastSyncTime();
+
+    // Auto-sync heartbeat every 30 seconds when app is in foreground
     _periodicSyncTimer = Timer.periodic(const Duration(seconds: 30), (_) => syncNow());
-    // Auto-pull from Moondyne sync server by default always upon service creation
+
+    // Auto-sync immediately upon startup
     scheduleMicrotask(() => syncNow());
+  }
+
+  Future<void> _initLastSyncTime() async {
+    final savedTime = await _storage.getLastSyncTime();
+    if (savedTime != null && !_isDisposed) {
+      _updateState(_state.copyWith(lastSyncTime: savedTime));
+    }
   }
 
   void _updateState(SyncStatusState newState) {
     _state = newState;
-    _statusController.add(_state);
+    if (!_statusController.isClosed) {
+      _statusController.add(_state);
+    }
   }
 
-  /// Initialize WebSocket live broadcast connection to Oracle VM
+  /// Triggers an immediate sync with a short debounce to coalesce rapid changes
+  void triggerImmediateSync() {
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 100), () {
+      if (!_isDisposed) {
+        syncNow();
+      }
+    });
+  }
+
+  /// Initialize WebSocket live broadcast connection to Oracle VM with auto-reconnection
   Future<void> connectWebSocket() async {
+    if (_isDisposed) return;
+    _wsReconnectTimer?.cancel();
+    _wsPingTimer?.cancel();
+
     final serverUrl = await _storage.getServerUrl();
     final token = await _storage.getServerAuthToken();
 
@@ -75,30 +111,64 @@ class SyncService {
       );
 
       _wsChannel = WebSocketChannel.connect(wsUri);
+
       _wsChannel!.stream.listen(
-        (data) {
+        (message) {
           _updateState(_state.copyWith(isConnected: true));
-          // If server broadcasts a remote update event, trigger an immediate pull
-          syncNow();
+          try {
+            final data = jsonDecode(message.toString());
+            final event = data['event'];
+            if (event == 'DELTA_UPDATE' || event == 'INCOMING_EMAIL_SYNC') {
+              // Remote band member made changes or new email arrived; pull immediately
+              triggerImmediateSync();
+            }
+          } catch (_) {
+            // Non-JSON or standard ping
+          }
         },
         onError: (err) {
           _updateState(_state.copyWith(isConnected: false));
+          _scheduleWsReconnect();
         },
         onDone: () {
           _updateState(_state.copyWith(isConnected: false));
+          _scheduleWsReconnect();
         },
       );
+
       _updateState(_state.copyWith(isConnected: true));
-      // Auto-pull immediately upon establishing connection to server
+
+      // Keep-alive heartbeat ping every 20 seconds
+      _wsPingTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+        try {
+          _wsChannel?.sink.add(jsonEncode({'event': 'PING'}));
+        } catch (_) {}
+      });
+
+      // Pull updates as soon as connected
       syncNow();
     } catch (_) {
       _updateState(_state.copyWith(isConnected: false));
+      _scheduleWsReconnect();
     }
+  }
+
+  void _scheduleWsReconnect() {
+    if (_isDisposed) return;
+    _wsReconnectTimer?.cancel();
+    _wsReconnectTimer = Timer(const Duration(seconds: 3), () {
+      if (!_isDisposed) {
+        connectWebSocket();
+      }
+    });
   }
 
   /// Performs complete bi-directional delta synchronization
   Future<bool> syncNow() async {
-    if (_state.isSyncing) return false;
+    if (_state.isSyncing) {
+      _syncRequestedWhileSyncing = true;
+      return false;
+    }
 
     _updateState(_state.copyWith(isSyncing: true, errorMessage: null));
 
@@ -111,6 +181,7 @@ class SyncService {
       final pendingGigs = await (_db.select(_db.gigs)..where((t) => t.syncStatus.equals('pending'))).get();
       final pendingSongs = await (_db.select(_db.songs)..where((t) => t.syncStatus.equals('pending'))).get();
       final pendingFinances = await (_db.select(_db.finances)..where((t) => t.syncStatus.equals('pending'))).get();
+      final pendingSetlists = await (_db.select(_db.gigSetlists)..where((t) => t.syncStatus.equals('pending'))).get();
 
       // Gather pending deletions from sync queue
       final pendingDeletions = await (_db.select(_db.syncQueue)..where((t) => t.action.equals('delete'))).get();
@@ -118,8 +189,14 @@ class SyncService {
       final deletedGigs = pendingDeletions.where((d) => d.entityTable == 'gigs').map((d) => d.recordId).toList();
       final deletedSongs = pendingDeletions.where((d) => d.entityTable == 'songs').map((d) => d.recordId).toList();
       final deletedFinances = pendingDeletions.where((d) => d.entityTable == 'finances').map((d) => d.recordId).toList();
+      final deletedSetlists = pendingDeletions.where((d) => d.entityTable == 'setlists' || d.entityTable == 'gig_setlists').map((d) => d.recordId).toList();
 
-      final totalPending = pendingTasks.length + pendingGigs.length + pendingSongs.length + pendingFinances.length + pendingDeletions.length;
+      final totalPending = pendingTasks.length +
+          pendingGigs.length +
+          pendingSongs.length +
+          pendingFinances.length +
+          pendingSetlists.length +
+          pendingDeletions.length;
       _updateState(_state.copyWith(pendingCount: totalPending));
 
       final pushPayload = {
@@ -152,6 +229,7 @@ class SyncService {
           'invoiceSentDate': g.invoiceSentDate?.toIso8601String(),
           'status': g.status,
           'notes': g.notes,
+          'googleCalendarEventId': g.googleCalendarEventId,
           'updatedAt': g.updatedAt.toIso8601String(),
         }).toList(),
         'songs': pendingSongs.map((s) => {
@@ -162,7 +240,11 @@ class SyncService {
           'songKey': s.songKey,
           'tempo': s.tempo,
           'tuning': s.tuning,
+          'notes': s.notes,
+          'lyricsUrl': s.lyricsUrl,
+          'durationSeconds': s.durationSeconds,
           'timesPlayed': s.timesPlayed,
+          'isArchived': s.isArchived,
           'updatedAt': s.updatedAt.toIso8601String(),
         }).toList(),
         'finances': pendingFinances.map((f) => {
@@ -172,14 +254,29 @@ class SyncService {
           'amount': f.amount,
           'date': f.date.toIso8601String(),
           'category': f.category,
+          'gigId': f.gigId,
           'invoiceNumber': f.invoiceNumber,
           'invoiceStatus': f.invoiceStatus,
+          'invoiceUrl': f.invoiceUrl,
+          'notes': f.notes,
+          'recordedBy': f.recordedBy,
           'updatedAt': f.updatedAt.toIso8601String(),
+        }).toList(),
+        'setlists': pendingSetlists.map((sl) => {
+          'id': sl.id,
+          'gigId': sl.gigId,
+          'songId': sl.songId,
+          'songTitle': sl.songTitle,
+          'orderIndex': sl.orderIndex,
+          'notes': sl.notes,
+          'rawOcrText': sl.rawOcrText,
+          'updatedAt': sl.updatedAt.toIso8601String(),
         }).toList(),
         'deletedTasks': deletedTasks,
         'deletedGigs': deletedGigs,
         'deletedSongs': deletedSongs,
         'deletedFinances': deletedFinances,
+        'deletedSetlists': deletedSetlists,
       };
 
       // 2. HTTP Push to Oracle VM
@@ -193,6 +290,7 @@ class SyncService {
         body: jsonEncode(pushPayload),
       ).timeout(const Duration(seconds: 8));
 
+      final pushedDeletionIds = <int>[];
       if (pushResponse.statusCode == 200 || pushResponse.statusCode == 201) {
         // Mark pushed records as synced
         await _markRecordsSynced(
@@ -200,13 +298,11 @@ class SyncService {
           gigIds: pendingGigs.map((e) => e.id).toList(),
           songIds: pendingSongs.map((e) => e.id).toList(),
           financeIds: pendingFinances.map((e) => e.id).toList(),
+          setlistIds: pendingSetlists.map((e) => e.id).toList(),
         );
 
-        // Clear pushed deletions from sync queue
-        if (pendingDeletions.isNotEmpty) {
-          final delIds = pendingDeletions.map((d) => d.id).toList();
-          await (_db.delete(_db.syncQueue)..where((t) => t.id.isIn(delIds))).go();
-        }
+        // Track deletions that succeeded
+        pushedDeletionIds.addAll(pendingDeletions.map((d) => d.id));
       }
 
       // 3. HTTP Pull delta from Oracle VM
@@ -219,13 +315,30 @@ class SyncService {
 
       if (pullResponse.statusCode == 200) {
         final Map<String, dynamic> delta = jsonDecode(pullResponse.body);
-        await _applyRemoteDelta(delta);
+        await _applyRemoteDelta(
+          delta,
+          pushedDeletedRecordIds: {
+            ...deletedTasks,
+            ...deletedGigs,
+            ...deletedSongs,
+            ...deletedFinances,
+            ...deletedSetlists,
+          },
+        );
       }
+
+      // Clear pushed deletions from local sync queue now that remote delta has been applied
+      if (pushedDeletionIds.isNotEmpty) {
+        await (_db.delete(_db.syncQueue)..where((t) => t.id.isIn(pushedDeletionIds))).go();
+      }
+
+      final now = DateTime.now();
+      await _storage.setLastSyncTime(now);
 
       _updateState(_state.copyWith(
         isSyncing: false,
         isConnected: true,
-        lastSyncTime: DateTime.now(),
+        lastSyncTime: now,
         pendingCount: 0,
       ));
       return true;
@@ -233,9 +346,15 @@ class SyncService {
       // Graceful offline behavior
       _updateState(_state.copyWith(
         isSyncing: false,
-        errorMessage: 'Offline / local sync queue active',
+        errorMessage: 'Offline / local sync active',
       ));
       return false;
+    } finally {
+      _updateState(_state.copyWith(isSyncing: false));
+      if (_syncRequestedWhileSyncing) {
+        _syncRequestedWhileSyncing = false;
+        triggerImmediateSync();
+      }
     }
   }
 
@@ -244,6 +363,7 @@ class SyncService {
     required List<String> gigIds,
     required List<String> songIds,
     required List<String> financeIds,
+    required List<String> setlistIds,
   }) async {
     for (final id in taskIds) {
       await (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
@@ -265,15 +385,24 @@ class SyncService {
         const FinancesCompanion(syncStatus: Value('synced')),
       );
     }
+    for (final id in setlistIds) {
+      await (_db.update(_db.gigSetlists)..where((t) => t.id.equals(id))).write(
+        const GigSetlistsCompanion(syncStatus: Value('synced')),
+      );
+    }
   }
 
-  Future<void> _applyRemoteDelta(Map<String, dynamic> delta) async {
+  Future<void> _applyRemoteDelta(
+    Map<String, dynamic> delta, {
+    Set<String> pushedDeletedRecordIds = const {},
+  }) async {
     // 0. Process remote deletions from other band members / server
     final deleted = delta['deleted'] as Map<String, dynamic>? ?? {};
     final delTasks = List<String>.from(deleted['tasks'] ?? []);
     final delGigs = List<String>.from(deleted['gigs'] ?? []);
     final delSongs = List<String>.from(deleted['songs'] ?? []);
     final delFinances = List<String>.from(deleted['finances'] ?? []);
+    final delSetlists = List<String>.from(deleted['setlists'] ?? []);
 
     if (delTasks.isNotEmpty) {
       await (_db.delete(_db.tasks)..where((t) => t.id.isIn(delTasks))).go();
@@ -288,17 +417,31 @@ class SyncService {
     if (delFinances.isNotEmpty) {
       await (_db.delete(_db.finances)..where((t) => t.id.isIn(delFinances))).go();
     }
+    if (delSetlists.isNotEmpty) {
+      await (_db.delete(_db.gigSetlists)..where((t) => t.id.isIn(delSetlists))).go();
+    }
 
-    // Check local pending deletions so we never resurrect an item the user deleted locally
+    // Check local pending deletions so we never resurrect an item deleted locally
     final localDeletions = await (_db.select(_db.syncQueue)..where((t) => t.action.equals('delete'))).get();
     final localDeletedIds = localDeletions.map((d) => d.recordId).toSet();
+
+    // Union of all deleted IDs: remote tombstones, local queue, and just-pushed deletions
+    final allDeletedTaskIds = {...delTasks, ...localDeletedIds, ...pushedDeletedRecordIds};
+    final allDeletedGigIds = {...delGigs, ...localDeletedIds, ...pushedDeletedRecordIds};
+    final allDeletedSongIds = {...delSongs, ...localDeletedIds, ...pushedDeletedRecordIds};
+    final allDeletedFinanceIds = {...delFinances, ...localDeletedIds, ...pushedDeletedRecordIds};
+    final allDeletedSetlistIds = {...delSetlists, ...localDeletedIds, ...pushedDeletedRecordIds};
 
     // 1. Tasks
     final tasks = delta['tasks'] as List<dynamic>? ?? [];
     for (final item in tasks) {
       final map = item as Map<String, dynamic>;
       final id = map['id'] as String;
-      if (localDeletedIds.contains(id)) continue;
+      if (allDeletedTaskIds.contains(id)) continue;
+
+      // Don't overwrite if local record is pending unsynced edits
+      final existing = await (_db.select(_db.tasks)..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existing != null && existing.syncStatus == 'pending') continue;
 
       await _db.into(_db.tasks).insertOnConflictUpdate(
             TasksCompanion.insert(
@@ -321,7 +464,10 @@ class SyncService {
     for (final item in gigs) {
       final map = item as Map<String, dynamic>;
       final id = map['id'] as String;
-      if (localDeletedIds.contains(id)) continue;
+      if (allDeletedGigIds.contains(id)) continue;
+
+      final existing = await (_db.select(_db.gigs)..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existing != null && existing.syncStatus == 'pending') continue;
 
       await _db.into(_db.gigs).insertOnConflictUpdate(
             GigsCompanion.insert(
@@ -354,7 +500,10 @@ class SyncService {
     for (final item in songs) {
       final map = item as Map<String, dynamic>;
       final id = map['id'] as String;
-      if (localDeletedIds.contains(id)) continue;
+      if (allDeletedSongIds.contains(id)) continue;
+
+      final existing = await (_db.select(_db.songs)..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existing != null && existing.syncStatus == 'pending') continue;
 
       await _db.into(_db.songs).insertOnConflictUpdate(
             SongsCompanion.insert(
@@ -381,7 +530,10 @@ class SyncService {
     for (final item in finances) {
       final map = item as Map<String, dynamic>;
       final id = map['id'] as String;
-      if (localDeletedIds.contains(id)) continue;
+      if (allDeletedFinanceIds.contains(id)) continue;
+
+      final existing = await (_db.select(_db.finances)..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existing != null && existing.syncStatus == 'pending') continue;
 
       await _db.into(_db.finances).insertOnConflictUpdate(
             FinancesCompanion.insert(
@@ -402,10 +554,39 @@ class SyncService {
             ),
           );
     }
+
+    // 5. Gig Setlists
+    final setlists = delta['setlists'] as List<dynamic>? ?? [];
+    for (final item in setlists) {
+      final map = item as Map<String, dynamic>;
+      final id = map['id'] as String;
+      if (allDeletedSetlistIds.contains(id)) continue;
+
+      final existing = await (_db.select(_db.gigSetlists)..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existing != null && existing.syncStatus == 'pending') continue;
+
+      await _db.into(_db.gigSetlists).insertOnConflictUpdate(
+            GigSetlistsCompanion.insert(
+              id: id,
+              gigId: map['gigId'] as String,
+              songId: Value(map['songId'] as String?),
+              songTitle: map['songTitle'] as String? ?? '',
+              orderIndex: (map['orderIndex'] as num?)?.toInt() ?? 1,
+              notes: Value(map['notes'] as String?),
+              rawOcrText: Value(map['rawOcrText'] as String?),
+              updatedAt: Value(map['updatedAt'] != null ? DateTime.parse(map['updatedAt']) : DateTime.now()),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
   }
 
   void dispose() {
+    _isDisposed = true;
     _periodicSyncTimer?.cancel();
+    _wsReconnectTimer?.cancel();
+    _wsPingTimer?.cancel();
+    _debounceTimer?.cancel();
     _wsChannel?.sink.close();
     _statusController.close();
   }

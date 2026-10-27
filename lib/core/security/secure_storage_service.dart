@@ -63,6 +63,17 @@ class SecureStorageService {
     await _storage.write(key: AppConstants.keyActiveMemberId, value: memberId);
   }
 
+  /// Persistent Last Sync Time
+  Future<DateTime?> getLastSyncTime() async {
+    final str = await _storage.read(key: AppConstants.keyLastSyncTime);
+    if (str == null) return null;
+    return DateTime.tryParse(str);
+  }
+
+  Future<void> setLastSyncTime(DateTime time) async {
+    await _storage.write(key: AppConstants.keyLastSyncTime, value: time.toIso8601String());
+  }
+
   /// Wipe all secure keys if needed
   Future<void> clearAll() async {
     await _storage.deleteAll();

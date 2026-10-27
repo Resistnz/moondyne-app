@@ -29,9 +29,10 @@ class FinanceSummary {
 
 class FinanceRepository {
   final AppDatabase _db;
+  final void Function()? onDataChanged;
   final _uuid = const Uuid();
 
-  FinanceRepository(this._db);
+  FinanceRepository(this._db, {this.onDataChanged});
 
   Stream<List<Finance>> watchAllFinances() {
     return (_db.select(_db.finances)..orderBy([(t) => OrderingTerm.desc(t.date)])).watch();
@@ -126,6 +127,7 @@ class FinanceRepository {
             syncStatus: const Value('pending'),
           ),
         );
+    onDataChanged?.call();
     return id;
   }
 
@@ -136,6 +138,7 @@ class FinanceRepository {
         syncStatus: const Value('pending'),
       ),
     );
+    onDataChanged?.call();
   }
 
   Future<void> updateInvoiceStatus(String id, String status) async {
@@ -146,6 +149,7 @@ class FinanceRepository {
         syncStatus: const Value('pending'),
       ),
     );
+    onDataChanged?.call();
   }
 
   Future<void> markAsPaid(String id) async {
@@ -170,6 +174,7 @@ class FinanceRepository {
         ),
       );
     }
+    onDataChanged?.call();
   }
 
   Future<void> deleteRecord(String id) async {
@@ -183,6 +188,7 @@ class FinanceRepository {
           ),
         );
     await (_db.delete(_db.finances)..where((t) => t.id.equals(id))).go();
+    onDataChanged?.call();
   }
 
   /// Initial seed matching Moondyne's financial ledger from BandHQ

@@ -20,27 +20,42 @@ export 'package:drift/drift.dart' show Value;
 
 final memberRepositoryProvider = Provider<MemberRepository?>((ref) {
   final dbAsync = ref.watch(databaseProvider);
-  return dbAsync.whenOrNull(data: (db) => MemberRepository(db));
+  final sync = ref.watch(syncServiceProvider);
+  return dbAsync.whenOrNull(
+    data: (db) => MemberRepository(db, onDataChanged: () => sync?.triggerImmediateSync()),
+  );
 });
 
 final songRepositoryProvider = Provider<SongRepository?>((ref) {
   final dbAsync = ref.watch(databaseProvider);
-  return dbAsync.whenOrNull(data: (db) => SongRepository(db));
+  final sync = ref.watch(syncServiceProvider);
+  return dbAsync.whenOrNull(
+    data: (db) => SongRepository(db, onDataChanged: () => sync?.triggerImmediateSync()),
+  );
 });
 
 final gigRepositoryProvider = Provider<GigRepository?>((ref) {
   final dbAsync = ref.watch(databaseProvider);
-  return dbAsync.whenOrNull(data: (db) => GigRepository(db));
+  final sync = ref.watch(syncServiceProvider);
+  return dbAsync.whenOrNull(
+    data: (db) => GigRepository(db, onDataChanged: () => sync?.triggerImmediateSync()),
+  );
 });
 
 final financeRepositoryProvider = Provider<FinanceRepository?>((ref) {
   final dbAsync = ref.watch(databaseProvider);
-  return dbAsync.whenOrNull(data: (db) => FinanceRepository(db));
+  final sync = ref.watch(syncServiceProvider);
+  return dbAsync.whenOrNull(
+    data: (db) => FinanceRepository(db, onDataChanged: () => sync?.triggerImmediateSync()),
+  );
 });
 
 final taskRepositoryProvider = Provider<TaskRepository?>((ref) {
   final dbAsync = ref.watch(databaseProvider);
-  return dbAsync.whenOrNull(data: (db) => TaskRepository(db));
+  final sync = ref.watch(syncServiceProvider);
+  return dbAsync.whenOrNull(
+    data: (db) => TaskRepository(db, onDataChanged: () => sync?.triggerImmediateSync()),
+  );
 });
 
 final setlistOcrServiceProvider = Provider<SetlistOcrService?>((ref) {
@@ -86,7 +101,9 @@ final syncServiceProvider = Provider<SyncService?>((ref) {
   final dbAsync = ref.watch(databaseProvider);
   final storage = ref.watch(secureStorageProvider);
   if (dbAsync.value == null) return null;
-  return SyncService(dbAsync.value!, storage);
+  final service = SyncService(dbAsync.value!, storage);
+  ref.onDispose(() => service.dispose());
+  return service;
 });
 
 // --- Stream Providers for UI ---
