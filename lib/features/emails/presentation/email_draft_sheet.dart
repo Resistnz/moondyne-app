@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../finances/presentation/invoice_generate_dialog.dart';
 import '../../gigs/presentation/gig_edit_dialog.dart';
 
 class EmailDraftSheet extends ConsumerStatefulWidget {
@@ -189,11 +190,64 @@ class _EmailDraftSheetState extends ConsumerState<EmailDraftSheet> {
                                 ),
                                 SizedBox(height: 2),
                                 Text(
-                                  'Moondyne Tax Invoice generated with Commonwealth Bank BSB 066-123 & Net 7 terms.',
+                                  'Auto-generates official ATO PDF Tax Invoice with bank details & updates draft reply.',
                                   style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                                 ),
                               ],
                             ),
+                          ),
+                          const SizedBox(width: 8),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.warning,
+                              foregroundColor: Colors.black,
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            ),
+                            icon: const Icon(Icons.picture_as_pdf, size: 14),
+                            label: const Text('Generate PDF', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                            onPressed: () async {
+                              final sender = e.senderName ?? e.sender;
+                              final invoice = await InvoiceGenerateDialog.show(
+                                context,
+                                initialRecipient: sender.split('<')[0].replaceAll('"', '').trim(),
+                                initialDescription: 'Live Musical Performance for ${sender.split('<')[0].replaceAll('"', '').trim()}',
+                              );
+                              if (invoice != null && mounted) {
+                                // Update draft text to reference generated invoice
+                                final updatedDraft = '''Hi ${sender.split(' ')[0]},
+
+Thanks for having Moondyne! Please find our Tax Invoice #${invoice.invoiceNumber} attached for our live performance:
+
+========================================
+TAX INVOICE #${invoice.invoiceNumber}
+Band: ${invoice.bandName}
+ABN: ${invoice.bandAbn}
+Venue / Client: ${invoice.recipientName}
+Description: ${invoice.description}
+Total Amount Due: \$${invoice.amount.toStringAsFixed(2)} AUD
+Terms: ${invoice.paymentTerms}
+
+PAYMENT INSTRUCTIONS (DIRECT EFT TRANSFER):
+Bank: ${invoice.bankName}
+Account Name: ${invoice.accountName}
+BSB: ${invoice.bsb}
+Account Number: ${invoice.accountNumber}
+Reference: #${invoice.invoiceNumber}
+========================================
+
+The PDF Tax Invoice has been generated and is attached. Please let us know once payment has been processed.
+
+Best regards,
+Toby & Moondyne
+${invoice.contactEmail}''';
+                                setState(() {
+                                  _draftController.text = updatedDraft;
+                                });
+                                final gmail = ref.read(gmailServiceProvider);
+                                await gmail?.updateDraftText(e.id, updatedDraft);
+                              }
+                            },
                           ),
                         ],
                       ),

@@ -983,7 +983,7 @@ app.get('/api/photos/feed', authMiddleware, async (req: Request, res: Response) 
   list.sort((a, b) => new Date(b.uploadedAt || 0).getTime() - new Date(a.uploadedAt || 0).getTime());
 
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
-  const pageSize = Math.max(1, Math.min(100, parseInt(limit, 10) || 30));
+  const pageSize = Math.max(1, Math.min(1000, parseInt(limit, 10) || 100));
   const startIndex = (pageNum - 1) * pageSize;
   const paginated = list.slice(startIndex, startIndex + pageSize);
 
@@ -997,6 +997,51 @@ app.get('/api/photos/feed', authMiddleware, async (req: Request, res: Response) 
     userEmail: immichConfig.userEmail || null,
     photos: paginated,
   });
+});
+
+// Stream high-resolution photo/video preview on-demand (e.g. 1440p / 1600px optimized for screens)
+app.get('/api/photos/asset/:id/preview', authMiddleware, async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  let immichAssetId: string | null = null;
+  if (id.startsWith('immich_')) {
+    immichAssetId = id.replace('immich_', '');
+  }
+
+  const localPhoto = store.photos.get(id);
+  if (localPhoto?.immichAssetId) {
+    immichAssetId = localPhoto.immichAssetId;
+  }
+
+  // Serve from local disk if present
+  if (localPhoto && localPhoto.fileName) {
+    const localPath = path.join(PHOTOS_DIR, localPhoto.fileName);
+    if (fs.existsSync(localPath)) {
+      res.setHeader('Content-Type', localPhoto.mimeType || 'image/jpeg');
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+      return fs.createReadStream(localPath).pipe(res);
+    }
+  }
+
+  // Stream preview from Immich proxy (size=preview is 1440p / 1080p, fast and sharp)
+  if (immichAssetId && immichConfig.apiKey) {
+    try {
+      const immichPreviewUrl = `${immichConfig.immichUrl.replace(/\/+$/, '')}/api/assets/${immichAssetId}/thumbnail?size=preview`;
+      const immichRes = await fetch(immichPreviewUrl, {
+        headers: getImmichHeaders(),
+      });
+      if (immichRes.ok && immichRes.body) {
+        res.setHeader('Content-Type', immichRes.headers.get('content-type') || 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=604800');
+        const arrayBuffer = await immichRes.arrayBuffer();
+        return res.send(Buffer.from(arrayBuffer));
+      }
+    } catch (err) {
+      console.error('[Moondyne Sync Server] Immich preview proxy error:', err);
+    }
+  }
+
+  res.status(404).json({ error: 'Preview asset not found' });
 });
 
 // Stream photo/video thumbnail on-demand

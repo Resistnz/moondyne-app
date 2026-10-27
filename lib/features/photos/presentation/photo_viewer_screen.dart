@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/feature_providers.dart';
 import '../data/photo_repository.dart';
@@ -22,8 +23,69 @@ class PhotoViewerScreen extends ConsumerStatefulWidget {
 class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
   bool _isDownloading = false;
   bool _isSharing = false;
+  bool _isHighResLoading = false;
+  bool _isHighResLoaded = false;
   File? _cachedFile;
   String? _statusMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkCachedFileAndAutoLoad();
+  }
+
+  /// Automatically checks if high-resolution image was already cached to temp disk,
+  /// or auto-streams high-resolution preview on demand with zero permanent phone bloat.
+  Future<void> _checkCachedFileAndAutoLoad() async {
+    final repo = ref.read(photoRepositoryProvider);
+    if (repo == null) return;
+
+    // 1. Instant Disk Cache Check: If viewed or downloaded previously, display immediately
+    final existing = await repo.getCachedFile(widget.photo.id, widget.photo.fileName);
+    if (existing != null && mounted) {
+      setState(() {
+        _cachedFile = existing;
+        _isHighResLoaded = true;
+      });
+      return;
+    }
+
+    // 2. Auto-stream high-resolution preview (1440p / 1600px) so viewer is instantly crisp
+    await _autoLoadHighResolutionPreview();
+  }
+
+  Future<void> _autoLoadHighResolutionPreview() async {
+    final repo = ref.read(photoRepositoryProvider);
+    if (repo == null) return;
+
+    setState(() => _isHighResLoading = true);
+
+    try {
+      final previewUrl = await repo.getPreviewUrl(widget.photo);
+      final headers = await repo.getAuthHeaders(widget.photo);
+
+      final res = await http.get(
+        Uri.parse(previewUrl),
+        headers: headers,
+      ).timeout(const Duration(seconds: 25));
+
+      if (res.statusCode == 200 && mounted) {
+        final savedFile = await repo.savePreviewToCache(widget.photo.id, res.bodyBytes);
+        if (savedFile != null && mounted) {
+          setState(() {
+            _cachedFile = savedFile;
+            _isHighResLoaded = true;
+            _isHighResLoading = false;
+          });
+          return;
+        }
+      }
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() => _isHighResLoading = false);
+    }
+  }
 
   Future<void> _handleShare() async {
     final repo = ref.read(photoRepositoryProvider);
@@ -31,7 +93,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
 
     setState(() {
       _isSharing = true;
-      _statusMessage = 'Preparing original...';
+      _statusMessage = 'Preparing original for sharing...';
     });
 
     final success = await repo.shareToSocials(widget.photo);
@@ -50,11 +112,11 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
 
     setState(() {
       _isDownloading = true;
-      _statusMessage = 'Downloading original...';
+      _statusMessage = 'Downloading master original...';
     });
 
     final file = await repo.downloadToTempCache(
-      widget.photo.id,
+      widget.photo,
       widget.photo.fileName,
       mimeType: widget.photo.mimeType,
     );
@@ -63,13 +125,14 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
       setState(() {
         _isDownloading = false;
         _cachedFile = file;
-        _statusMessage = file != null ? 'Downloaded to cache' : 'Download failed';
+        _isHighResLoaded = file != null;
+        _statusMessage = file != null ? 'Full master downloaded' : 'Download failed';
       });
 
       if (file != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Original downloaded'),
+            content: Text('Full original downloaded to cache'),
             backgroundColor: AppColors.primary,
             duration: Duration(seconds: 2),
           ),
@@ -129,9 +192,9 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                   ? Image.file(
                       _cachedFile!,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => _buildFallbackViewer(photo),
+                      errorBuilder: (_, _, _) => _buildProgressivePlaceholder(photo),
                     )
-                  : _buildFallbackViewer(photo),
+                  : _buildProgressivePlaceholder(photo),
             ),
           ),
 
@@ -146,6 +209,39 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                   border: Border.all(color: Colors.white70, width: 2),
                 ),
                 child: const Icon(Icons.play_arrow, size: 48, color: Colors.white),
+              ),
+            ),
+
+          // High-Res Auto-Loading Indicator Pill
+          if (_isHighResLoading && _cachedFile == null)
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 70,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.black87,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'Loading HD Preview...',
+                        style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
 
@@ -180,15 +276,36 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          photo.venue ?? photo.originalName,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                photo.venue ?? photo.originalName,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (_isHighResLoaded) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppColors.success.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: AppColors.success, width: 0.8),
+                                ),
+                                child: const Text(
+                                  'HD',
+                                  style: TextStyle(color: AppColors.success, fontSize: 10, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                         Text(
                           '${photo.uploadedAt.day}/${photo.uploadedAt.month}/${photo.uploadedAt.year} • ${photo.uploadedBy}${photo.isVideo ? " • Video" : ""}',
@@ -275,7 +392,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      // Download High-Res Button
+                      // Download High-Res Original Button
                       Expanded(
                         flex: 2,
                         child: OutlinedButton.icon(
@@ -300,7 +417,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                                 )
                               : const Icon(Icons.file_download_outlined, size: 20),
                           label: Text(
-                            formattedSize.isNotEmpty ? formattedSize : 'Original',
+                            formattedSize.isNotEmpty ? formattedSize : 'Master',
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
@@ -316,9 +433,13 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
     );
   }
 
-  Widget _buildFallbackViewer(PhotoFeedItem photo) {
+  /// Displays progressive blur-up placeholder from thumbnail while HD preview streams
+  Widget _buildProgressivePlaceholder(PhotoFeedItem photo) {
+    final repo = ref.read(photoRepositoryProvider);
+    if (repo == null) return const Center(child: CircularProgressIndicator());
+
     return FutureBuilder<String>(
-      future: ref.read(photoRepositoryProvider)?.getThumbnailUrl(photo.id),
+      future: repo.getThumbnailUrl(photo),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return const Center(
@@ -327,7 +448,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
         }
         final url = snapshot.data!;
         return FutureBuilder<Map<String, String>>(
-          future: ref.read(photoRepositoryProvider)?.getAuthHeaders() ?? Future.value({}),
+          future: repo.getAuthHeaders(photo),
           builder: (context, headersSnap) {
             final headers = headersSnap.data;
             return Image.network(

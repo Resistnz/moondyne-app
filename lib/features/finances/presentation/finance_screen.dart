@@ -7,6 +7,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
 import '../services/tax_export_service.dart';
 import 'finance_entry_dialog.dart';
+import 'invoice_generate_dialog.dart';
 import 'treasury_charts_widget.dart';
 
 class FinanceScreen extends ConsumerStatefulWidget {
@@ -28,6 +29,13 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       appBar: AppBar(
         title: const Text('Treasury'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf_outlined, size: 22, color: AppColors.secondary),
+            tooltip: 'Generate Invoice PDF',
+            onPressed: () {
+              InvoiceGenerateDialog.show(context);
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.table_view_outlined, size: 22, color: AppColors.primary),
             tooltip: 'Export (.csv)',
@@ -167,6 +175,45 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               },
               loading: () => const Card(child: Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))),
               error: (e, _) => Text('Error: $e'),
+            ),
+            const SizedBox(height: 12),
+
+            // Quick Actions: Generate Invoice & Log Entry
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.picture_as_pdf, size: 18),
+                    label: const Text('Generate Invoice', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    onPressed: () => InvoiceGenerateDialog.show(context),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.textPrimary,
+                      side: const BorderSide(color: AppColors.border),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (_) => const FinanceEntryDialog(),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
 

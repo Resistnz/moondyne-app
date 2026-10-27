@@ -71,7 +71,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
     try {
       final res = await repo.fetchFeed(
         page: page,
-        limit: 36,
+        limit: 100,
         search: _searchQuery.isNotEmpty ? _searchQuery : null,
         tag: _selectedTagFilter,
         type: _typeFilter,
@@ -240,6 +240,25 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
         backgroundColor: AppColors.surface,
         title: Text(_totalCount > 0 ? 'Photo Vault ($_totalCount)' : 'Photo Vault'),
         actions: [
+          // Google Drive Sync / Connect Button
+          if (ref.watch(googleDrivePhotoServiceProvider)?.isSignedIn ?? false)
+            IconButton(
+              icon: const Icon(Icons.add_to_drive, size: 20, color: AppColors.success),
+              tooltip: 'Google Drive connected: ${ref.watch(googleDrivePhotoServiceProvider)?.currentUserEmail} (Tap to refresh)',
+              onPressed: () => _loadFeed(refresh: true),
+            )
+          else
+            TextButton.icon(
+              icon: const Icon(Icons.add_to_drive, size: 16, color: AppColors.primary),
+              label: const Text('Google Drive', style: TextStyle(color: AppColors.primary, fontSize: 12)),
+              onPressed: () async {
+                final gmail = ref.read(gmailServiceProvider);
+                final user = await gmail?.signIn();
+                if (user != null) {
+                  _loadFeed(refresh: true);
+                }
+              },
+            ),
           IconButton(
             icon: const Icon(Icons.sync, size: 20),
             tooltip: 'Sync Immich Library',
@@ -251,7 +270,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
               if (mounted) {
                 scaffoldMessenger.showSnackBar(
                   SnackBar(
-                    content: Text('Immich sync complete: $count assets'),
+                    content: Text('Sync complete: $count assets'),
                     backgroundColor: AppColors.primary,
                     duration: const Duration(seconds: 2),
                   ),
@@ -262,7 +281,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
           if (!_hasImmichConnected)
             TextButton.icon(
               icon: const Icon(Icons.login, size: 16, color: AppColors.accent),
-              label: const Text('Connect', style: TextStyle(color: AppColors.accent, fontSize: 13)),
+              label: const Text('Immich', style: TextStyle(color: AppColors.accent, fontSize: 13)),
               onPressed: _showImmichLoginDialog,
             )
           else if (_userEmail != null && _userEmail!.isNotEmpty)
@@ -735,7 +754,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
 
   Widget _buildThumbnailImage(PhotoFeedItem photo) {
     return FutureBuilder<String>(
-      future: ref.read(photoRepositoryProvider)?.getThumbnailUrl(photo.id),
+      future: ref.read(photoRepositoryProvider)?.getThumbnailUrl(photo),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
           return Container(
@@ -751,7 +770,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
         }
         final url = snapshot.data!;
         return FutureBuilder<Map<String, String>>(
-          future: ref.read(photoRepositoryProvider)?.getAuthHeaders() ?? Future.value({}),
+          future: ref.read(photoRepositoryProvider)?.getAuthHeaders(photo) ?? Future.value({}),
           builder: (context, headersSnap) {
             final headers = headersSnap.data;
             return Image.network(

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../database/app_database.dart';
 import '../notifications/notification_service.dart';
 import '../security/secure_storage_service.dart';
@@ -24,4 +25,16 @@ final databaseProvider = FutureProvider<AppDatabase>((ref) async {
   });
   
   return db;
+});
+
+// Centralized Google Sign-In Provider (Gmail, Google Calendar, Google Drive Photo Vault)
+final googleSignInProvider = Provider<GoogleSignIn>((ref) {
+  return GoogleSignIn(
+    scopes: [
+      'email',
+      'https://www.googleapis.com/auth/gmail.modify',
+      'https://www.googleapis.com/auth/calendar',
+      'https://www.googleapis.com/auth/drive.readonly',
+    ],
+  );
 });

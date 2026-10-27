@@ -104,6 +104,122 @@ class SecureStorageService {
     await _storage.write(key: 'moondyne_immich_user_email', value: email.trim());
   }
 
+  // --- Persistent Invoice & ATO Settings ---
+
+  Future<String> getInvoiceBandName() async {
+    final val = await _storage.read(key: 'moondyne_invoice_band_name');
+    return (val != null && val.trim().isNotEmpty) ? val.trim() : 'Moondyne';
+  }
+
+  Future<void> setInvoiceBandName(String name) async {
+    await _storage.write(key: 'moondyne_invoice_band_name', value: name.trim());
+  }
+
+  Future<String> getInvoiceBandAbn() async {
+    final val = await _storage.read(key: 'moondyne_invoice_band_abn');
+    return (val != null && val.trim().isNotEmpty) ? val.trim() : '54 812 940 312';
+  }
+
+  Future<void> setInvoiceBandAbn(String abn) async {
+    await _storage.write(key: 'moondyne_invoice_band_abn', value: abn.trim());
+  }
+
+  Future<String> getInvoiceBankName() async {
+    final val = await _storage.read(key: 'moondyne_invoice_bank_name');
+    return (val != null && val.trim().isNotEmpty) ? val.trim() : 'Commonwealth Bank of Australia';
+  }
+
+  Future<void> setInvoiceBankName(String bank) async {
+    await _storage.write(key: 'moondyne_invoice_bank_name', value: bank.trim());
+  }
+
+  Future<String> getInvoiceAccountName() async {
+    final val = await _storage.read(key: 'moondyne_invoice_account_name');
+    return (val != null && val.trim().isNotEmpty) ? val.trim() : 'Moondyne Band';
+  }
+
+  Future<void> setInvoiceAccountName(String acc) async {
+    await _storage.write(key: 'moondyne_invoice_account_name', value: acc.trim());
+  }
+
+  Future<String> getInvoiceBsb() async {
+    final val = await _storage.read(key: 'moondyne_invoice_bsb');
+    return (val != null && val.trim().isNotEmpty) ? val.trim() : '066-123';
+  }
+
+  Future<void> setInvoiceBsb(String bsb) async {
+    await _storage.write(key: 'moondyne_invoice_bsb', value: bsb.trim());
+  }
+
+  Future<String> getInvoiceAccountNumber() async {
+    final val = await _storage.read(key: 'moondyne_invoice_acc_number');
+    return (val != null && val.trim().isNotEmpty) ? val.trim() : '1289 4567';
+  }
+
+  Future<void> setInvoiceAccountNumber(String num) async {
+    await _storage.write(key: 'moondyne_invoice_acc_number', value: num.trim());
+  }
+
+  Future<int> getInvoiceNextNumber() async {
+    final val = await _storage.read(key: 'moondyne_invoice_next_num');
+    if (val != null) {
+      final parsed = int.tryParse(val);
+      if (parsed != null) return parsed;
+    }
+    return 1001;
+  }
+
+  Future<void> setInvoiceNextNumber(int num) async {
+    await _storage.write(key: 'moondyne_invoice_next_num', value: num.toString());
+  }
+
+  Future<int> incrementInvoiceNextNumber() async {
+    final current = await getInvoiceNextNumber();
+    final next = current + 1;
+    await setInvoiceNextNumber(next);
+    return next;
+  }
+
+  Future<String> getInvoicePrefix() async {
+    final val = await _storage.read(key: 'moondyne_invoice_prefix');
+    return (val != null && val.trim().isNotEmpty) ? val.trim() : 'MD-';
+  }
+
+  Future<void> setInvoicePrefix(String prefix) async {
+    await _storage.write(key: 'moondyne_invoice_prefix', value: prefix.trim());
+  }
+
+  Future<String> getInvoicePaymentTerms() async {
+    final val = await _storage.read(key: 'moondyne_invoice_terms');
+    return (val != null && val.trim().isNotEmpty) ? val.trim() : 'Net 7 Days';
+  }
+
+  Future<void> setInvoicePaymentTerms(String terms) async {
+    await _storage.write(key: 'moondyne_invoice_terms', value: terms.trim());
+  }
+
+  Future<String> getInvoiceEmail() async {
+    final val = await _storage.read(key: 'moondyne_invoice_email');
+    return (val != null && val.trim().isNotEmpty) ? val.trim() : 'booking@moondyne.band';
+  }
+
+  Future<void> setInvoiceEmail(String email) async {
+    await _storage.write(key: 'moondyne_invoice_email', value: email.trim());
+  }
+
+  /// Optional Google Drive Folder ID for Band Photos
+  Future<String?> getGoogleDriveFolderId() async {
+    return await _storage.read(key: 'moondyne_gdrive_folder_id');
+  }
+
+  Future<void> setGoogleDriveFolderId(String? folderId) async {
+    if (folderId == null || folderId.trim().isEmpty) {
+      await _storage.delete(key: 'moondyne_gdrive_folder_id');
+    } else {
+      await _storage.write(key: 'moondyne_gdrive_folder_id', value: folderId.trim());
+    }
+  }
+
   /// Wipe all secure keys if needed
   Future<void> clearAll() async {
     await _storage.deleteAll();

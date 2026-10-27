@@ -1,13 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import '../../features/auth_members/data/member_repository.dart';
 import '../../features/calendar/services/google_calendar_service.dart';
 import '../../features/emails/services/email_draft_ai_service.dart';
 import '../../features/emails/services/gmail_service.dart';
 import '../../features/finances/data/finance_repository.dart';
+import '../../features/finances/services/invoice_pdf_service.dart';
 import '../../features/gigs/data/gig_repository.dart';
 import '../../features/setlist_ocr/services/setlist_ocr_service.dart';
 import '../../features/photos/data/photo_repository.dart';
+import '../../features/photos/services/google_drive_photo_service.dart';
 import '../../features/songs/data/song_repository.dart';
 import '../../features/sync/services/sync_service.dart';
 import '../../features/tasks/data/task_repository.dart';
@@ -59,13 +60,31 @@ final taskRepositoryProvider = Provider<TaskRepository?>((ref) {
   );
 });
 
+final googleDrivePhotoServiceProvider = Provider<GoogleDrivePhotoService?>((ref) {
+  final googleSignIn = ref.watch(googleSignInProvider);
+  final storage = ref.watch(secureStorageProvider);
+  final db = ref.watch(databaseProvider).value;
+  return GoogleDrivePhotoService(googleSignIn, storage, db);
+});
+
 final photoRepositoryProvider = Provider<PhotoRepository?>((ref) {
   final dbAsync = ref.watch(databaseProvider);
   final storage = ref.watch(secureStorageProvider);
   final sync = ref.watch(syncServiceProvider);
+  final driveService = ref.watch(googleDrivePhotoServiceProvider);
   return dbAsync.whenOrNull(
-    data: (db) => PhotoRepository(db, storage, onDataChanged: () => sync?.triggerImmediateSync()),
+    data: (db) => PhotoRepository(
+      db,
+      storage,
+      googleDriveService: driveService,
+      onDataChanged: () => sync?.triggerImmediateSync(),
+    ),
   );
+});
+
+final invoicePdfServiceProvider = Provider<InvoicePdfService>((ref) {
+  final storage = ref.watch(secureStorageProvider);
+  return InvoicePdfService(storage);
 });
 
 final setlistOcrServiceProvider = Provider<SetlistOcrService?>((ref) {
@@ -100,11 +119,9 @@ final gmailServiceProvider = Provider<GmailService?>((ref) {
 
 final googleCalendarServiceProvider = Provider<GoogleCalendarService?>((ref) {
   final gigsRepo = ref.watch(gigRepositoryProvider);
+  final googleSignIn = ref.watch(googleSignInProvider);
   if (gigsRepo == null) return null;
-  return GoogleCalendarService(
-    gigsRepo,
-    GoogleSignIn(scopes: ['https://www.googleapis.com/auth/calendar']),
-  );
+  return GoogleCalendarService(gigsRepo, googleSignIn);
 });
 
 final syncServiceProvider = Provider<SyncService?>((ref) {

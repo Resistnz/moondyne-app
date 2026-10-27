@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
 import '../../finances/presentation/finance_entry_dialog.dart';
+import '../../finances/presentation/invoice_generate_dialog.dart';
 import '../../photos/data/photo_repository.dart';
 import '../../photos/presentation/photo_upload_sheet.dart';
 import '../../photos/presentation/photo_viewer_screen.dart';
@@ -299,19 +300,16 @@ class GigDetailScreen extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: OutlinedButton.icon(
-                        icon: const Icon(Icons.receipt_long_outlined, size: 16, color: AppColors.secondary),
-                        label: const Text('Invoice', style: TextStyle(fontSize: 12)),
+                        icon: const Icon(Icons.picture_as_pdf, size: 16, color: AppColors.secondary),
+                        label: const Text('Invoice PDF', style: TextStyle(fontSize: 12)),
                         onPressed: () {
-                          showDialog(
-                            context: context,
-                            builder: (_) => FinanceEntryDialog(
-                              initialTitle: 'Invoice: ${gig.title}',
-                              initialType: 'income',
-                              initialInvoiceStatus: 'pending',
-                              initialAmount: gig.payAmount,
-                              initialCategory: 'Gig',
-                              initialGigId: gig.id,
-                            ),
+                          InvoiceGenerateDialog.show(
+                            context,
+                            initialRecipient: gig.venueName,
+                            initialAmount: gig.payAmount,
+                            initialGigId: gig.id,
+                            initialDate: gig.gigDate,
+                            initialDescription: 'Live Musical Performance at ${gig.venueName}',
                           );
                         },
                       ),

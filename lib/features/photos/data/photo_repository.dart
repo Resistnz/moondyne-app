@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/security/secure_storage_service.dart';
+import '../services/google_drive_photo_service.dart';
 
 class PhotoFeedItem {
   final String id;
@@ -21,6 +22,10 @@ class PhotoFeedItem {
   final String uploadedBy;
   final DateTime uploadedAt;
   final List<String> tags;
+  final String? thumbnailUrl;
+  final String? previewUrl;
+  final String? downloadUrl;
+  final String source; // 'gdrive', 'immich', 'server', 'local'
 
   PhotoFeedItem({
     required this.id,
@@ -36,6 +41,10 @@ class PhotoFeedItem {
     required this.uploadedBy,
     required this.uploadedAt,
     required this.tags,
+    this.thumbnailUrl,
+    this.previewUrl,
+    this.downloadUrl,
+    this.source = 'server',
   });
 
   bool get isVideo => type == 'VIDEO' || mimeType.startsWith('video/');
@@ -51,8 +60,11 @@ class PhotoFeedItem {
       } catch (_) {}
     }
 
+    final id = json['id'] as String? ?? '';
+    final immichId = json['immichAssetId'] as String?;
+
     return PhotoFeedItem(
-      id: json['id'] as String? ?? '',
+      id: id,
       gigId: json['gigId'] as String?,
       venue: json['venue'] as String?,
       gigDate: json['gigDate'] != null ? DateTime.tryParse(json['gigDate']) : null,
@@ -65,11 +77,17 @@ class PhotoFeedItem {
       uploadedBy: json['uploadedBy'] as String? ?? 'Band Member',
       uploadedAt: DateTime.tryParse(json['uploadedAt'] as String? ?? '') ?? DateTime.now(),
       tags: parsedTags,
+      thumbnailUrl: json['thumbnailUrl'] as String?,
+      previewUrl: json['previewUrl'] as String?,
+      downloadUrl: json['downloadUrl'] as String?,
+      source: json['source'] as String? ?? (id.startsWith('gdrive_') ? 'gdrive' : (immichId != null || id.startsWith('immich_') ? 'immich' : 'server')),
     );
   }
 
   factory PhotoFeedItem.fromGigPhoto(GigPhoto p, {String? venue, String? gigTitle}) {
     final isVid = p.mimeType.startsWith('video/');
+    final isGdrive = p.id.startsWith('gdrive_');
+    final isImmich = p.immichAssetId != null || p.id.startsWith('immich_');
     return PhotoFeedItem(
       id: p.id,
       gigId: p.gigId,
@@ -82,6 +100,7 @@ class PhotoFeedItem {
       uploadedBy: p.uploadedBy,
       uploadedAt: p.uploadedAt,
       tags: gigTitle != null ? [gigTitle] : [],
+      source: isGdrive ? 'gdrive' : (isImmich ? 'immich' : 'local'),
     );
   }
 }
@@ -107,9 +126,10 @@ class PhotoFeedResult {
 class PhotoRepository {
   final AppDatabase _db;
   final SecureStorageService _storage;
+  final GoogleDrivePhotoService? googleDriveService;
   final void Function()? onDataChanged;
 
-  PhotoRepository(this._db, this._storage, {this.onDataChanged});
+  PhotoRepository(this._db, this._storage, {this.googleDriveService, this.onDataChanged});
 
   // Backward compatibility streams for local SQLite table
   Stream<List<GigPhoto>> watchAllPhotos() {
@@ -134,24 +154,36 @@ class PhotoRepository {
     return (_db.select(_db.gigPhotos)..orderBy([(t) => OrderingTerm.desc(t.uploadedAt)])).get();
   }
 
-  /// On-Demand Paginated Photo & Video Feed (ZERO permanent storage on phone)
+  /// On-Demand Unified Photo & Video Feed across Google Drive & Immich (ZERO permanent storage on phone)
   Future<PhotoFeedResult> fetchFeed({
     int page = 1,
-    int limit = 60,
+    int limit = 100,
     String? gigId,
     String? venue,
     String? search,
     String? tag,
     String? type,
   }) async {
-    // 1. Try companion sync server feed first
+    final Map<String, PhotoFeedItem> mergedMap = {};
+
+    // 1. Fetch Google Drive photos if signed in (detects all hundreds of band photos on Drive!)
+    if (googleDriveService != null) {
+      try {
+        final driveItems = await googleDriveService!.fetchDrivePhotos(maxResults: 1000);
+        for (final item in driveItems) {
+          mergedMap[item.id] = item;
+        }
+      } catch (_) {}
+    }
+
+    // 2. Try companion sync server feed
     try {
       final serverUrl = await _storage.getServerUrl();
       final token = await _storage.getServerAuthToken();
 
       final queryParams = <String, String>{
-        'page': '$page',
-        'limit': '$limit',
+        'page': '1',
+        'limit': '500',
       };
       if (gigId != null && gigId.isNotEmpty) queryParams['gigId'] = gigId;
       if (venue != null && venue.isNotEmpty) queryParams['venue'] = venue;
@@ -169,20 +201,14 @@ class PhotoRepository {
       if (res.statusCode == 200 && (body.startsWith('{') || body.startsWith('['))) {
         final data = jsonDecode(body);
         final rawList = data['photos'] as List<dynamic>? ?? [];
-        final items = rawList.map((j) => PhotoFeedItem.fromJson(j as Map<String, dynamic>)).toList();
-
-        return PhotoFeedResult(
-          photos: items,
-          total: (data['total'] as num?)?.toInt() ?? items.length,
-          page: (data['page'] as num?)?.toInt() ?? page,
-          totalPages: (data['totalPages'] as num?)?.toInt() ?? 1,
-          hasImmichConnected: data['hasImmichConnected'] == true,
-          userEmail: data['userEmail'] as String?,
-        );
+        for (final j in rawList) {
+          final item = PhotoFeedItem.fromJson(j as Map<String, dynamic>);
+          mergedMap[item.id] = item;
+        }
       }
     } catch (_) {}
 
-    // 2. Direct Immich fallback if user has logged in
+    // 3. Direct Immich fallback if user configured Immich
     try {
       final immichToken = await _storage.getImmichToken();
       final immichUrl = await _storage.getImmichUrl();
@@ -198,8 +224,8 @@ class PhotoRepository {
             'Content-Type': 'application/json',
           },
           body: jsonEncode({
-            'page': page,
-            'size': limit,
+            'page': 1,
+            'size': 500,
             'type': ?type,
             if (search != null && search.isNotEmpty) 'originalFileName': search,
           }),
@@ -211,11 +237,7 @@ class PhotoRepository {
           final itemsJson = (data['assets'] != null && data['assets']['items'] is List)
               ? data['assets']['items'] as List<dynamic>
               : (data is List ? data : []);
-          final total = (data['assets'] != null && data['assets']['total'] is num)
-              ? (data['assets']['total'] as num).toInt()
-              : itemsJson.length;
 
-          final feedItems = <PhotoFeedItem>[];
           for (final item in itemsJson) {
             final m = item as Map<String, dynamic>;
             final id = m['id'] as String? ?? '';
@@ -225,7 +247,7 @@ class PhotoRepository {
             final createdAt = DateTime.tryParse(m['fileCreatedAt'] as String? ?? '') ?? DateTime.now();
             final duration = m['duration'] as String?;
 
-            feedItems.add(PhotoFeedItem(
+            final feedItem = PhotoFeedItem(
               id: id,
               fileName: fileName,
               originalName: fileName,
@@ -233,64 +255,147 @@ class PhotoRepository {
               mimeType: assetType == 'VIDEO' ? 'video/mp4' : 'image/jpeg',
               type: assetType,
               duration: duration,
-              uploadedBy: immichEmail ?? 'Moondyne',
+              uploadedBy: immichEmail ?? 'Immich Vault',
               uploadedAt: createdAt,
               tags: [],
-            ));
+              thumbnailUrl: '$immichUrl/api/assets/$id/thumbnail?size=thumbnail',
+              previewUrl: '$immichUrl/api/assets/$id/thumbnail?size=preview',
+              downloadUrl: '$immichUrl/api/assets/$id/original',
+              source: 'immich',
+            );
+            mergedMap[id] = feedItem;
           }
-
-          return PhotoFeedResult(
-            photos: feedItems,
-            total: total,
-            page: page,
-            totalPages: (total / limit).ceil().clamp(1, 999),
-            hasImmichConnected: true,
-            userEmail: immichEmail,
-          );
         }
       }
     } catch (_) {}
 
-    // 3. Fallback to local photos if offline
-    final local = await getAllPhotos();
-    final items = local
-        .map((p) => PhotoFeedItem(
-              id: p.id,
-              gigId: p.gigId,
-              venue: p.venue,
-              gigDate: p.gigDate,
-              fileName: p.fileName,
-              originalName: p.originalName ?? p.fileName,
-              fileSize: p.fileSize,
-              mimeType: p.mimeType,
-              uploadedBy: p.uploadedBy,
-              uploadedAt: p.uploadedAt,
-              tags: p.tags != null ? [p.tags!] : [],
-            ))
-        .toList();
+    // 4. Local SQLite table fallback/merge
+    try {
+      final local = await getAllPhotos();
+      for (final p in local) {
+        if (!mergedMap.containsKey(p.id)) {
+          mergedMap[p.id] = PhotoFeedItem.fromGigPhoto(p);
+        }
+      }
+    } catch (_) {}
+
+    // Filter, sort, and paginate merged dataset
+    var list = mergedMap.values.toList();
+
+    if (type != null && type.isNotEmpty) {
+      list = list.where((p) => p.type == type).toList();
+    }
+    if (gigId != null && gigId.isNotEmpty) {
+      list = list.where((p) => p.gigId == gigId || p.tags.contains('#gig:$gigId')).toList();
+    }
+    if (venue != null && venue.isNotEmpty) {
+      final vLower = venue.toLowerCase();
+      list = list.where((p) =>
+          (p.venue != null && p.venue!.toLowerCase().contains(vLower)) ||
+          p.tags.any((t) => t.toLowerCase().contains(vLower))).toList();
+    }
+    if (tag != null && tag.isNotEmpty) {
+      list = list.where((p) => p.tags.contains(tag)).toList();
+    }
+    if (search != null && search.isNotEmpty) {
+      final q = search.toLowerCase();
+      list = list.where((p) =>
+          (p.venue != null && p.venue!.toLowerCase().contains(q)) ||
+          p.fileName.toLowerCase().contains(q) ||
+          p.originalName.toLowerCase().contains(q) ||
+          p.uploadedBy.toLowerCase().contains(q) ||
+          p.tags.any((t) => t.toLowerCase().contains(q))).toList();
+    }
+
+    // Sort descending by date
+    list.sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
+
+    final total = list.length;
+    final totalPages = (total / limit).ceil().clamp(1, 9999);
+    final startIndex = (page - 1) * limit;
+    final paginated = startIndex < total
+        ? list.sublist(startIndex, (startIndex + limit).clamp(0, total))
+        : <PhotoFeedItem>[];
+
+    final hasImmich = (await _storage.getImmichToken()) != null;
+    final userEmail = await _storage.getImmichUserEmail() ?? googleDriveService?.currentUserEmail;
 
     return PhotoFeedResult(
-      photos: items,
-      total: items.length,
-      page: 1,
-      totalPages: 1,
-      hasImmichConnected: false,
+      photos: paginated,
+      total: total,
+      page: page,
+      totalPages: totalPages,
+      hasImmichConnected: hasImmich || (googleDriveService?.isSignedIn ?? false),
+      userEmail: userEmail,
     );
   }
 
   /// URL for streaming thumbnail on-demand
-  Future<String> getThumbnailUrl(String photoId) async {
+  Future<String> getThumbnailUrl(dynamic photoOrId) async {
+    if (photoOrId is PhotoFeedItem) {
+      if (photoOrId.thumbnailUrl != null && photoOrId.thumbnailUrl!.isNotEmpty) {
+        return photoOrId.thumbnailUrl!;
+      }
+      return _buildThumbnailUrl(photoOrId.id);
+    }
+    return _buildThumbnailUrl(photoOrId.toString());
+  }
+
+  Future<String> _buildThumbnailUrl(String photoId) async {
+    if (photoId.startsWith('gdrive_')) {
+      final actualId = photoId.replaceFirst('gdrive_', '');
+      return 'https://drive.google.com/thumbnail?id=$actualId&sz=w400';
+    }
     final immichToken = await _storage.getImmichToken();
     final immichUrl = await _storage.getImmichUrl();
     if (immichToken != null && immichToken.isNotEmpty) {
-      return '$immichUrl/api/assets/$photoId/thumbnail';
+      return '$immichUrl/api/assets/$photoId/thumbnail?size=thumbnail';
     }
     final serverUrl = await _storage.getServerUrl();
     return '$serverUrl/api/photos/asset/$photoId/thumbnail';
   }
 
+  /// URL for streaming crisp high-resolution display preview on-demand (e.g. 1440p / 1600px)
+  Future<String> getPreviewUrl(dynamic photoOrId) async {
+    if (photoOrId is PhotoFeedItem) {
+      if (photoOrId.previewUrl != null && photoOrId.previewUrl!.isNotEmpty) {
+        return photoOrId.previewUrl!;
+      }
+      return _buildPreviewUrl(photoOrId.id);
+    }
+    return _buildPreviewUrl(photoOrId.toString());
+  }
+
+  Future<String> _buildPreviewUrl(String photoId) async {
+    if (photoId.startsWith('gdrive_')) {
+      final actualId = photoId.replaceFirst('gdrive_', '');
+      return 'https://drive.google.com/thumbnail?id=$actualId&sz=w1600';
+    }
+    final immichToken = await _storage.getImmichToken();
+    final immichUrl = await _storage.getImmichUrl();
+    if (immichToken != null && immichToken.isNotEmpty) {
+      return '$immichUrl/api/assets/$photoId/thumbnail?size=preview';
+    }
+    final serverUrl = await _storage.getServerUrl();
+    return '$serverUrl/api/photos/asset/$photoId/preview';
+  }
+
   /// URL for streaming full-res original on-demand
-  Future<String> getOriginalUrl(String photoId) async {
+  Future<String> getOriginalUrl(dynamic photoOrId) async {
+    if (photoOrId is PhotoFeedItem) {
+      if (photoOrId.downloadUrl != null && photoOrId.downloadUrl!.isNotEmpty) {
+        return photoOrId.downloadUrl!;
+      }
+      return _buildOriginalUrl(photoOrId.id);
+    }
+    return _buildOriginalUrl(photoOrId.toString());
+  }
+
+  Future<String> _buildOriginalUrl(String photoId) async {
+    if (photoId.startsWith('gdrive_')) {
+      final actualId = photoId.replaceFirst('gdrive_', '');
+      return 'https://drive.google.com/uc?export=download&id=$actualId';
+    }
     final immichToken = await _storage.getImmichToken();
     final immichUrl = await _storage.getImmichUrl();
     if (immichToken != null && immichToken.isNotEmpty) {
@@ -300,8 +405,11 @@ class PhotoRepository {
     return '$serverUrl/api/photos/asset/$photoId/original';
   }
 
-  /// HTTP Headers for streaming media (handles direct Immich and companion server)
-  Future<Map<String, String>> getAuthHeaders() async {
+  /// HTTP Headers for streaming media (handles direct Immich, companion server, and Drive)
+  Future<Map<String, String>> getAuthHeaders([PhotoFeedItem? photo]) async {
+    if (photo != null && photo.source == 'gdrive') {
+      return {};
+    }
     final immichToken = await _storage.getImmichToken();
     if (immichToken != null && immichToken.isNotEmpty) {
       return {
@@ -313,11 +421,51 @@ class PhotoRepository {
     return serverToken.isNotEmpty ? {'Authorization': 'Bearer $serverToken'} : {};
   }
 
-  /// Downloads full-res file ONLY on-demand to volatile OS temporary cache (zero permanent phone bloat)
-  Future<File?> downloadToTempCache(String photoId, String fileName, {String? mimeType}) async {
+  /// Returns cached file immediately if already downloaded, avoiding redundant downloads
+  Future<File?> getCachedFile(String photoId, String fileName) async {
     try {
-      final originalUrl = await getOriginalUrl(photoId);
-      final headers = await getAuthHeaders();
+      final tempDir = await getTemporaryDirectory();
+      final cacheDir = Directory('${tempDir.path}/moondyne_temp_photos');
+      if (!await cacheDir.exists()) return null;
+
+      final original = File('${cacheDir.path}/${photoId}_original.jpg');
+      if (await original.exists() && await original.length() > 0) return original;
+
+      final preview = File('${cacheDir.path}/${photoId}_preview.jpg');
+      if (await preview.exists() && await preview.length() > 0) return preview;
+
+      final named = File('${cacheDir.path}/$fileName');
+      if (await named.exists() && await named.length() > 0) return named;
+    } catch (_) {}
+    return null;
+  }
+
+  /// Downloads full-res file ONLY on-demand to volatile OS temporary cache (zero permanent phone bloat)
+  Future<File?> downloadToTempCache(dynamic photoOrId, String fileName, {String? mimeType}) async {
+    try {
+      final photoId = photoOrId is PhotoFeedItem ? photoOrId.id : photoOrId.toString();
+
+      // Check if already in temp cache
+      final existing = await getCachedFile(photoId, fileName);
+      if (existing != null) return existing;
+
+      final tempDir = await getTemporaryDirectory();
+      final cacheDir = Directory('${tempDir.path}/moondyne_temp_photos');
+      if (!await cacheDir.exists()) {
+        await cacheDir.create(recursive: true);
+      }
+
+      // If Google Drive photo, download via Drive service
+      if (photoId.startsWith('gdrive_') && googleDriveService != null) {
+        final downloaded = await googleDriveService!.downloadDriveFile(photoId, fileName);
+        if (downloaded != null) {
+          pruneTempCache();
+          return downloaded;
+        }
+      }
+
+      final originalUrl = await getOriginalUrl(photoOrId);
+      final headers = await getAuthHeaders(photoOrId is PhotoFeedItem ? photoOrId : null);
 
       final res = await http.get(
         Uri.parse(originalUrl),
@@ -325,23 +473,65 @@ class PhotoRepository {
       ).timeout(const Duration(seconds: 40));
 
       if (res.statusCode == 200) {
-        final tempDir = await getTemporaryDirectory();
-        final cacheDir = Directory('${tempDir.path}/moondyne_temp_photos');
-        if (!await cacheDir.exists()) {
-          await cacheDir.create(recursive: true);
-        }
-
-        final targetFile = File('${cacheDir.path}/$fileName');
+        final targetFile = File('${cacheDir.path}/${photoId}_original.jpg');
         await targetFile.writeAsBytes(res.bodyBytes);
+        pruneTempCache();
         return targetFile;
       }
     } catch (_) {}
     return null;
   }
 
+  /// Saves downloaded high-resolution preview to volatile temporary cache
+  Future<File?> savePreviewToCache(String photoId, List<int> bytes) async {
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final cacheDir = Directory('${tempDir.path}/moondyne_temp_photos');
+      if (!await cacheDir.exists()) {
+        await cacheDir.create(recursive: true);
+      }
+      final file = File('${cacheDir.path}/${photoId}_preview.jpg');
+      await file.writeAsBytes(bytes);
+      pruneTempCache();
+      return file;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Protects device storage by trimming volatile cache if it exceeds 150MB
+  Future<void> pruneTempCache() async {
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final cacheDir = Directory('${tempDir.path}/moondyne_temp_photos');
+      if (!await cacheDir.exists()) return;
+
+      final files = await cacheDir.list().where((e) => e is File).cast<File>().toList();
+      int totalSize = 0;
+      for (final f in files) {
+        totalSize += await f.length();
+      }
+
+      const maxBytes = 150 * 1024 * 1024; // 150 MB
+      const targetBytes = 80 * 1024 * 1024; // 80 MB
+
+      if (totalSize > maxBytes) {
+        files.sort((a, b) => a.lastModifiedSync().compareTo(b.lastModifiedSync()));
+        for (final f in files) {
+          if (totalSize <= targetBytes) break;
+          try {
+            final len = await f.length();
+            await f.delete();
+            totalSize -= len;
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }
+
   /// 1-tap share full resolution original to social media / Instagram / WhatsApp / TikTok
   Future<bool> shareToSocials(PhotoFeedItem photo) async {
-    final tempFile = await downloadToTempCache(photo.id, photo.fileName, mimeType: photo.mimeType);
+    final tempFile = await downloadToTempCache(photo, photo.fileName, mimeType: photo.mimeType);
     if (tempFile != null && await tempFile.exists()) {
       final gigCaption = photo.venue != null ? 'Moondyne live at ${photo.venue}' : 'Moondyne live';
       // ignore: deprecated_member_use

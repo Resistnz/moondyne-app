@@ -18,6 +18,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late TextEditingController _immichUrlController;
   late TextEditingController _immichApiKeyController;
 
+  // Invoice & ATO persistent settings controllers
+  late TextEditingController _bandNameController;
+  late TextEditingController _bandAbnController;
+  late TextEditingController _invoicePrefixController;
+  late TextEditingController _nextInvoiceNumController;
+  late TextEditingController _bankNameController;
+  late TextEditingController _accountNameController;
+  late TextEditingController _bsbController;
+  late TextEditingController _accountNumController;
+  late TextEditingController _termsController;
+  late TextEditingController _invoiceEmailController;
+  late TextEditingController _gdriveFolderController;
+
   bool _isLoading = true;
   bool _isTestingSync = false;
   String? _syncTestResult;
@@ -32,6 +45,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _serverPassController = TextEditingController();
     _immichUrlController = TextEditingController(text: 'http://152.67.103.169:2283');
     _immichApiKeyController = TextEditingController();
+
+    _bandNameController = TextEditingController();
+    _bandAbnController = TextEditingController();
+    _invoicePrefixController = TextEditingController();
+    _nextInvoiceNumController = TextEditingController();
+    _bankNameController = TextEditingController();
+    _accountNameController = TextEditingController();
+    _bsbController = TextEditingController();
+    _accountNumController = TextEditingController();
+    _termsController = TextEditingController();
+    _invoiceEmailController = TextEditingController();
+    _gdriveFolderController = TextEditingController();
+
     _loadSettings();
   }
 
@@ -41,10 +67,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final serverUrl = await storage.getServerUrl();
     final serverPass = await storage.getServerAuthToken();
 
+    final bandName = await storage.getInvoiceBandName();
+    final bandAbn = await storage.getInvoiceBandAbn();
+    final prefix = await storage.getInvoicePrefix();
+    final nextNum = await storage.getInvoiceNextNumber();
+    final bankName = await storage.getInvoiceBankName();
+    final accountName = await storage.getInvoiceAccountName();
+    final bsb = await storage.getInvoiceBsb();
+    final accountNum = await storage.getInvoiceAccountNumber();
+    final terms = await storage.getInvoicePaymentTerms();
+    final invoiceEmail = await storage.getInvoiceEmail();
+    final gdriveFolder = await storage.getGoogleDriveFolderId();
+
     setState(() {
       _geminiKeyController.text = geminiKey ?? '';
       _serverUrlController.text = serverUrl;
       _serverPassController.text = serverPass;
+
+      _bandNameController.text = bandName;
+      _bandAbnController.text = bandAbn;
+      _invoicePrefixController.text = prefix;
+      _nextInvoiceNumController.text = nextNum.toString();
+      _bankNameController.text = bankName;
+      _accountNameController.text = accountName;
+      _bsbController.text = bsb;
+      _accountNumController.text = accountNum;
+      _termsController.text = terms;
+      _invoiceEmailController.text = invoiceEmail;
+      _gdriveFolderController.text = gdriveFolder ?? '';
+
       _isLoading = false;
     });
 
@@ -76,6 +127,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _serverPassController.dispose();
     _immichUrlController.dispose();
     _immichApiKeyController.dispose();
+
+    _bandNameController.dispose();
+    _bandAbnController.dispose();
+    _invoicePrefixController.dispose();
+    _nextInvoiceNumController.dispose();
+    _bankNameController.dispose();
+    _accountNameController.dispose();
+    _bsbController.dispose();
+    _accountNumController.dispose();
+    _termsController.dispose();
+    _invoiceEmailController.dispose();
+    _gdriveFolderController.dispose();
     super.dispose();
   }
 
@@ -499,6 +562,161 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         },
                         child: Text(gmail?.currentUser != null ? 'Disconnect' : 'Sign In'),
                       ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Persistent Tax Invoice & Banking Details Card
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.picture_as_pdf, color: AppColors.primary, size: 20),
+                        SizedBox(width: 8),
+                        Text('Persistent Tax Invoice & ABN Settings', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Band name, ABN, autoincrement counter, and EFT bank details used for 1-tap PDF invoice generation.',
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _bandNameController,
+                            decoration: const InputDecoration(labelText: 'Band Name'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _bandAbnController,
+                            decoration: const InputDecoration(labelText: 'Band ABN'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: _invoicePrefixController,
+                            decoration: const InputDecoration(labelText: 'Invoice Prefix', hintText: 'MD-'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _nextInvoiceNumController,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Next Invoice # (Autoincrements)'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _bankNameController,
+                            decoration: const InputDecoration(labelText: 'Bank Name'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _accountNameController,
+                            decoration: const InputDecoration(labelText: 'Account Name'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: _bsbController,
+                            decoration: const InputDecoration(labelText: 'BSB', hintText: '066-123'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _accountNumController,
+                            decoration: const InputDecoration(labelText: 'Account Number', hintText: '1289 4567'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _termsController,
+                            decoration: const InputDecoration(labelText: 'Payment Terms', hintText: 'Net 7 Days'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _invoiceEmailController,
+                            decoration: const InputDecoration(labelText: 'Contact Email', hintText: 'booking@moondyne.band'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    ElevatedButton(
+                      onPressed: () async {
+                        final storage = ref.read(secureStorageProvider);
+                        await storage.setInvoiceBandName(_bandNameController.text.trim());
+                        await storage.setInvoiceBandAbn(_bandAbnController.text.trim());
+                        await storage.setInvoicePrefix(_invoicePrefixController.text.trim());
+                        final nextNum = int.tryParse(_nextInvoiceNumController.text.trim());
+                        if (nextNum != null) {
+                          await storage.setInvoiceNextNumber(nextNum);
+                        }
+                        await storage.setInvoiceBankName(_bankNameController.text.trim());
+                        await storage.setInvoiceAccountName(_accountNameController.text.trim());
+                        await storage.setInvoiceBsb(_bsbController.text.trim());
+                        await storage.setInvoiceAccountNumber(_accountNumController.text.trim());
+                        await storage.setInvoicePaymentTerms(_termsController.text.trim());
+                        await storage.setInvoiceEmail(_invoiceEmailController.text.trim());
+
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Tax invoice and banking settings saved securely.'),
+                              backgroundColor: AppColors.success,
+                            ),
+                          );
+                        }
+                      },
+                      child: const Text('Save Invoice & Banking Settings'),
                     ),
                   ],
                 ),
