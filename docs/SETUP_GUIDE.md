@@ -102,24 +102,49 @@ pm2 start dist/server.js --name "moondyne-sync"
 pm2 save
 ```
 
+#### Updating the Server on Oracle VM
+To pull and apply the latest companion server changes on the live Oracle VM:
+```bash
+ssh -i <your_key>.key ubuntu@152.67.103.169
+cd ~/moondyne-sync-server
+git pull origin main
+npm run build
+pm2 restart moondyne-sync
+```
+
 ### Endpoints
 - `GET /api/health`: Health status & connected WebSocket client count
 - `POST /api/sync/push`: Push pending tasks, gigs, songs, finances, and photos from phone
 - `GET /api/sync/pull?since={ISO}`: Pull remote updates from other band members
 - `WS /ws?token=moondyne2026`: Live WebSocket channel broadcasting delta events
 - `POST /api/photos/upload`: Multi-file high-res stage photo upload with auto-tagging (`#gig:id`, `#venue:name`, `#by:uploader`) and Immich sync
-- `GET /api/photos/feed`: Searchable photo feed (`?gigId=...&venue=...&search=...`)
+- `GET /api/photos/feed`: Searchable photo feed (`?gigId=...&venue=...&search=...`) with direct streaming URLs
 - `GET /api/photos/asset/:id/thumbnail`: Cached thumbnail proxy
 - `GET /api/photos/asset/:id/original`: Pristine full-resolution download for social media posting
+
 ### Immich Photo Vault & Google Drive Architecture
-- **Primary Catalog**: The Immich server (`http://152.67.103.169:2283`) is the single source of truth for the Moondyne photo vault.
+- **Primary Catalog**: The Immich server (`http://152.67.103.169:2283`) is the single source of truth for the Moondyne photo vault, running Immich v2.7.5 (NestJS).
 - **Google Drive Ingestion**: The Immich server mounts and ingests the band's master Google Drive archive directly on the host server.
-- **Key Capabilities**: We use Immich because it provides:
+- **Key Capabilities**: Immich provides:
   - **AI Facial Recognition**: Automatic clustering of band members across hundreds of gig photos.
+  - **CLIP Smart Search**: Neural visual recognition for instruments and items (e.g., "drum", "guitar", "bass", "microphone", "stage", "crowd").
   - **Metadata & Smart Tagging**: Tagging by venue (`#venue:mojo`), gig ID (`#gig:123`), date, and uploader.
   - **Optimized Previews**: Immich generates lightweight 1440p previews (`size=preview`) that allow instant crisp viewing on mobile devices without pulling 20MB raw files.
-- **Zero-Bloat Mobile Cache**: Mobile devices stream the 1440p previews and store them in an OS-reclaimable volatile temp directory (`moondyne_temp_photos`) bounded to a maximum of 150MB with automatic FIFO pruning.
-- **Companion Proxy**: The companion sync server (`http://152.67.103.169:3001/api/photos/*`) proxies Immich with pagination up to 1,000 items so the full archive is searchable from the mobile app.
+- **Multi-Engine Search Implementation (`PhotoRepository`)**:
+  - Resolves queries across 4 Immich endpoints in parallel:
+    1. **CLIP Smart Search** (`POST /api/search/smart` with `{ query: q, size: 500, withExif: true }`): Searches visual content for objects and instruments.
+    2. **People / Facial Recognition** (`GET /api/people?withHidden=true` -> `POST /api/search/metadata` with `{ personIds: [...] }`): Matches names (e.g. "Taya", "Toby", "Zeke", "Rhys", "Ewen").
+    3. **Immich Tags** (`GET /api/tags` -> `POST /api/search/metadata` with `{ tagIds: [...] }`): Matches custom tag labels.
+    4. **Metadata Search** (`POST /api/search/metadata` with `originalFileName`, `description`, `city` using `size: 1000`): Searches file and location metadata. *Note: Immich 2.7.5 rejects `take`, requiring `size`.*
+  - **Direct Match Bypass (`explicitSearchMatchIds`)**: AI and facial recognition hits often have generic filenames (e.g., `IMG_0412.jpg`). The repository tracks matches from dedicated engines and attaches the search tokens to `extraTags` so client-side filters never discard them.
+  - **Uncapped Pagination**: Full library sync uses a multi-page loop (`page: 1..10`, `size: 1000`) pulling the complete library instead of being capped at default limits.
+  - **Date-Safe Venue Hierarchy**: When Google Drive folders are organized as `Venue Name/YYYY-MM-DD/photo.jpg`, the parser detects the date pattern and climbs to the parent folder name for the venue label.
+- **Zero-Bloat Mobile Cache**: Mobile devices stream thumbnails for the grid and 1440p previews for viewing, stored in an OS-reclaimable volatile temp directory (`moondyne_temp_photos`) bounded to a maximum of 150MB with automatic FIFO pruning.
+- **Fallback Chain**: The mobile app queries:
+  1. Companion Server (`http://152.67.103.169:3001/api/photos/feed`)
+  2. Direct Immich Server (`http://152.67.103.169:2283`)
+  3. Offline SQLite Cache (Drift database)
+  This ensures the app functions seamlessly regardless of whether the companion server has received the latest build.
 
 ---
 
