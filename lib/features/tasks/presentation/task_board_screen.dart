@@ -236,14 +236,20 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
 
   Widget _buildTaskCard(BuildContext context, Task task) {
     final isDone = task.status == 'done';
+    final isHighOrUrgent = !isDone && (task.priority.toLowerCase() == 'urgent' || task.priority.toLowerCase() == 'high');
 
     return Card(
       margin: const EdgeInsets.only(bottom: 6),
+      color: isHighOrUrgent ? AppColors.error.withValues(alpha: 0.08) : AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(
-          color: isDone ? AppColors.border.withValues(alpha: 0.4) : AppColors.border,
-          width: 1,
+          color: isDone
+              ? AppColors.border.withValues(alpha: 0.4)
+              : isHighOrUrgent
+                  ? AppColors.error
+                  : AppColors.border,
+          width: isHighOrUrgent ? 1.5 : 1,
         ),
       ),
       child: InkWell(
@@ -274,7 +280,11 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                     shape: BoxShape.circle,
                     color: isDone ? AppColors.success : Colors.transparent,
                     border: Border.all(
-                      color: isDone ? AppColors.success : AppColors.textMuted,
+                      color: isDone
+                          ? AppColors.success
+                          : isHighOrUrgent
+                              ? AppColors.error
+                              : AppColors.textMuted,
                       width: 1.8,
                     ),
                   ),
@@ -362,15 +372,15 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
 
   Widget _buildPriorityChip(String priority) {
     Color color;
+    final isHighOrUrgent = priority.toLowerCase() == 'urgent' || priority.toLowerCase() == 'high';
+
     switch (priority.toLowerCase()) {
       case 'urgent':
+      case 'high':
         color = AppColors.error;
         break;
-      case 'high':
-        color = const Color(0xFFFB923C); // Vibrant Orange
-        break;
       case 'medium':
-        color = AppColors.secondary; // Cyan
+        color = AppColors.secondary;
         break;
       default:
         color = AppColors.textMuted;
@@ -379,8 +389,9 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: isHighOrUrgent ? 0.18 : 0.12),
         borderRadius: BorderRadius.circular(4),
+        border: isHighOrUrgent ? Border.all(color: AppColors.error.withValues(alpha: 0.6), width: 0.8) : null,
       ),
       child: Text(
         priority.toUpperCase(),

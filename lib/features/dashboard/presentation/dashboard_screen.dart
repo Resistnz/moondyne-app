@@ -8,6 +8,7 @@ import '../../emails/presentation/email_draft_sheet.dart';
 import '../../emails/presentation/email_inbox_screen.dart';
 import '../../finances/presentation/finance_entry_dialog.dart';
 import '../../finances/presentation/finance_screen.dart';
+import '../../finances/presentation/invoice_generate_dialog.dart';
 import '../../gigs/presentation/gig_detail_screen.dart';
 import '../../gigs/presentation/gig_edit_dialog.dart';
 import '../../photos/presentation/photo_gallery_screen.dart';
@@ -296,62 +297,79 @@ class DashboardScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
 
-              // 2. Action Icons Grid (Vibrant Rock Palette, Minimal Labels)
-              Row(
+              // 2. Action Icons Grid (2 Rows of 3)
+              Column(
                 children: [
-                  Expanded(
-                    child: _buildActionTile(
-                      icon: Icons.camera_alt_outlined,
-                      label: 'Scan Set',
-                      color: AppColors.accent, // Neon Purple
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const SetlistScannerScreen()),
-                        );
-                      },
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildActionTile(
+                          icon: Icons.camera_alt_outlined,
+                          label: 'Scan Set',
+                          color: AppColors.accent, // Warm Ochre
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const SetlistScannerScreen()),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildActionTile(
+                          icon: Icons.calendar_today_outlined,
+                          label: 'Book Gig',
+                          color: AppColors.secondary, // Eucalyptus Green
+                          onTap: () => showDialog(context: context, builder: (_) => const GigEditDialog()),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildActionTile(
+                          icon: Icons.music_note_outlined,
+                          label: 'Add Song',
+                          color: AppColors.primary, // Terracotta Red
+                          onTap: () => showDialog(context: context, builder: (_) => const SongEditDialog()),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildActionTile(
-                      icon: Icons.calendar_today_outlined,
-                      label: 'Book Gig',
-                      color: AppColors.secondary, // Electric Cyan
-                      onTap: () => showDialog(context: context, builder: (_) => const GigEditDialog()),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildActionTile(
-                      icon: Icons.music_note_outlined,
-                      label: 'Add Song',
-                      color: AppColors.primary, // Electric Indigo
-                      onTap: () => showDialog(context: context, builder: (_) => const SongEditDialog()),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildActionTile(
-                      icon: Icons.add_card_outlined,
-                      label: 'Log Money',
-                      color: AppColors.success,
-                      onTap: () => showDialog(context: context, builder: (_) => const FinanceEntryDialog()),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildActionTile(
-                      icon: Icons.photo_library_outlined,
-                      label: 'Photos',
-                      color: AppColors.primary,
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const PhotoGalleryScreen()),
-                        );
-                      },
-                    ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildActionTile(
+                          icon: Icons.receipt_long_outlined,
+                          label: 'Invoice',
+                          color: AppColors.invoiceColor, // Sunset Copper
+                          onTap: () => InvoiceGenerateDialog.show(context),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildActionTile(
+                          icon: Icons.add_card_outlined,
+                          label: 'Log Money',
+                          color: AppColors.success, // Forest Moss
+                          onTap: () => showDialog(context: context, builder: (_) => const FinanceEntryDialog()),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildActionTile(
+                          icon: Icons.photo_library_outlined,
+                          label: 'Photos',
+                          color: AppColors.info, // River Stone Blue
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const PhotoGalleryScreen()),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -481,8 +499,17 @@ class DashboardScreen extends ConsumerWidget {
                         )
                       else
                         ...activeTasks.map((t) {
+                          final isHighOrUrgent = t.priority.toLowerCase() == 'urgent' || t.priority.toLowerCase() == 'high';
                           return Card(
                             margin: const EdgeInsets.only(bottom: 6),
+                            color: isHighOrUrgent ? AppColors.error.withValues(alpha: 0.08) : AppColors.surface,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: BorderSide(
+                                color: isHighOrUrgent ? AppColors.error : AppColors.border,
+                                width: isHighOrUrgent ? 1.5 : 1,
+                              ),
+                            ),
                             child: ListTile(
                               dense: true,
                               visualDensity: VisualDensity.compact,
@@ -490,24 +517,34 @@ class DashboardScreen extends ConsumerWidget {
                                 iconSize: 18,
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(),
-                                icon: const Icon(Icons.radio_button_unchecked, color: AppColors.textMuted),
+                                icon: Icon(
+                                  Icons.radio_button_unchecked,
+                                  color: isHighOrUrgent ? AppColors.error : AppColors.textMuted,
+                                ),
                                 onPressed: () async {
                                   final repo = ref.read(taskRepositoryProvider);
                                   await repo?.updateTaskStatus(t.id, 'done');
                                 },
                               ),
-                              title: Text(t.title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                              title: Text(
+                                t.title,
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
                               subtitle: t.dueDate != null
                                   ? Text(DateFormat('d MMM').format(t.dueDate!), style: const TextStyle(color: AppColors.textMuted, fontSize: 11))
                                   : null,
-                              trailing: t.priority == 'urgent'
+                              trailing: isHighOrUrgent
                                   ? Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                       decoration: BoxDecoration(
                                         color: AppColors.error.withValues(alpha: 0.15),
                                         borderRadius: BorderRadius.circular(4),
+                                        border: Border.all(color: AppColors.error.withValues(alpha: 0.6), width: 0.8),
                                       ),
-                                      child: const Text('URGENT', style: TextStyle(color: AppColors.error, fontSize: 9, fontWeight: FontWeight.bold)),
+                                      child: Text(
+                                        t.priority.toUpperCase(),
+                                        style: const TextStyle(color: AppColors.error, fontSize: 9, fontWeight: FontWeight.bold),
+                                      ),
                                     )
                                   : null,
                             ),

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
 import '../data/photo_repository.dart';
 import 'photo_upload_sheet.dart';
@@ -19,7 +18,6 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
 
-  int _selectedTabIndex = 0; // 0 = By Gig, 1 = All Photos
   String? _selectedTagFilter;
   String _searchQuery = '';
   String? _typeFilter; // null, 'IMAGE', 'VIDEO'
@@ -232,8 +230,6 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final gigsAsync = ref.watch(allGigsStreamProvider);
-
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -293,32 +289,6 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
               ),
             ),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
-          child: Container(
-            color: AppColors.surface,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _buildTabButton(
-                    index: 0,
-                    icon: Icons.event_note,
-                    label: 'By Gig',
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildTabButton(
-                    index: 1,
-                    icon: Icons.grid_view,
-                    label: 'All Media',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.primary,
@@ -368,13 +338,13 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                 ),
               ),
 
-            // Search Bar
+            // Search Bar with People, Venues, and Item keywords
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
               child: TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
-                  hintText: 'Search venues, gigs, tags...',
+                  hintText: 'Search people, venues, gear (e.g. drums, toby, indi)...',
                   prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
@@ -401,7 +371,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
               ),
             ),
 
-            // Tag & Type Filter Chips
+            // Quick Filters (Type & Instant Keywords)
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -413,10 +383,13 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                   const SizedBox(width: 8),
                   Container(width: 1, height: 20, color: AppColors.border),
                   const SizedBox(width: 8),
-                  _buildTagChip('#stage', 'Stage'),
-                  _buildTagChip('#crowd', 'Crowd'),
-                  _buildTagChip('#backstage', 'BTS'),
-                  _buildTagChip('#gear', 'Gear'),
+                  _buildQuickSearchChip('Drums'),
+                  _buildQuickSearchChip('Guitar'),
+                  _buildQuickSearchChip('Stage'),
+                  _buildQuickSearchChip('Crowd'),
+                  _buildQuickSearchChip('BTS'),
+                  _buildQuickSearchChip('Indi'),
+                  _buildQuickSearchChip('South Street'),
                 ],
               ),
             ),
@@ -427,54 +400,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                   ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
                   : _photos.isEmpty
                       ? _buildEmptyState()
-                      : _selectedTabIndex == 0
-                          ? gigsAsync.when(
-                              data: (gigs) => _buildByGigView(_photos, gigs),
-                              loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-                              error: (_, _) => _buildAllPhotosGrid(_photos),
-                            )
-                          : _buildAllPhotosGrid(_photos),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTabButton({
-    required int index,
-    required IconData icon,
-    required String label,
-  }) {
-    final isSelected = _selectedTabIndex == index;
-    return InkWell(
-      onTap: () => setState(() => _selectedTabIndex = index),
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.surfaceLight : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 18,
-              color: isSelected ? AppColors.primary : AppColors.textSecondary,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? AppColors.textPrimary : AppColors.textSecondary,
-              ),
+                      : _buildAllPhotosGrid(_photos),
             ),
           ],
         ),
@@ -502,157 +428,29 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
     );
   }
 
-  Widget _buildTagChip(String tag, String label) {
-    final isSelected = _selectedTagFilter == tag;
+  Widget _buildQuickSearchChip(String term) {
+    final isSelected = _searchQuery.toLowerCase() == term.toLowerCase();
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: FilterChip(
-        label: Text(label, style: const TextStyle(fontSize: 12)),
+        avatar: isSelected ? const Icon(Icons.check, size: 14, color: AppColors.primary) : null,
+        label: Text(term, style: const TextStyle(fontSize: 12)),
         selected: isSelected,
-        selectedColor: AppColors.secondary.withValues(alpha: 0.25),
+        selectedColor: AppColors.primary.withValues(alpha: 0.25),
         backgroundColor: AppColors.surface,
         side: BorderSide(
-          color: isSelected ? AppColors.secondary : AppColors.border,
+          color: isSelected ? AppColors.primary : AppColors.border,
         ),
         onSelected: (_) {
-          setState(() {
-            _selectedTagFilter = isSelected ? null : tag;
-          });
-          _loadFeed(refresh: true);
+          if (isSelected) {
+            _searchController.clear();
+            _onSearchChanged('');
+          } else {
+            _searchController.text = term;
+            _onSearchChanged(term);
+          }
         },
       ),
-    );
-  }
-
-  Widget _buildByGigView(List<PhotoFeedItem> photos, List<Gig> gigs) {
-    final Map<String?, List<PhotoFeedItem>> grouped = {};
-    for (final p in photos) {
-      final key = p.gigId;
-      grouped.putIfAbsent(key, () => []).add(p);
-    }
-
-    final gigMap = {for (final g in gigs) g.id: g};
-    final sortedKeys = grouped.keys.toList()
-      ..sort((a, b) {
-        if (a == null) return 1;
-        if (b == null) return -1;
-        final gigA = gigMap[a];
-        final gigB = gigMap[b];
-        if (gigA == null) return 1;
-        if (gigB == null) return -1;
-        return gigB.gigDate.compareTo(gigA.gigDate);
-      });
-
-    return ListView.builder(
-      controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
-      itemCount: sortedKeys.length,
-      itemBuilder: (context, index) {
-        final gigId = sortedKeys[index];
-        final gigPhotos = grouped[gigId] ?? [];
-        final gig = gigId != null ? gigMap[gigId] : null;
-
-        final title = gig?.venueName ?? gigPhotos.firstOrNull?.venue ?? 'Stage Photos';
-        final dateStr = gig != null
-            ? '${gig.gigDate.day}/${gig.gigDate.month}/${gig.gigDate.year}'
-            : (gigPhotos.firstOrNull?.gigDate != null
-                ? '${gigPhotos.first.gigDate!.day}/${gigPhotos.first.gigDate!.month}/${gigPhotos.first.gigDate!.year}'
-                : '');
-
-        return Card(
-          margin: const EdgeInsets.only(bottom: 16),
-          color: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: AppColors.border),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          if (dateStr.isNotEmpty)
-                            Text(
-                              dateStr,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.accent,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceLight,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Text(
-                        '${gigPhotos.length} media',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 110,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: gigPhotos.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, pIndex) {
-                      final p = gigPhotos[pIndex];
-                      return GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => PhotoViewerScreen(
-                                photo: p,
-                                onDeleted: () => _loadFeed(refresh: true),
-                              ),
-                            ),
-                          );
-                        },
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: SizedBox(
-                            width: 110,
-                            height: 110,
-                            child: _buildThumbnailImage(p),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 

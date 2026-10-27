@@ -385,20 +385,77 @@ async function syncImmichLibrary(): Promise<number> {
       for (const item of rawAssets) {
         if (!item || !item.id) continue;
 
-        // Parse venue, gigId, and tags from description and tags array
+        // Parse venue, gigId, and tags from description, tags array, people, albums, and folder paths
         const desc = (item.exifInfo?.description || item.description || '') as string;
         const tags: string[] = [];
 
+        // 1. Tags array (handles both string[] and Tag object[])
         if (Array.isArray(item.tags)) {
           for (const t of item.tags) {
-            if (t && t.name) tags.push(`#${t.name.replace(/^#/, '')}`);
+            if (typeof t === 'string' && t.trim()) {
+              const cleaned = t.trim().toLowerCase();
+              tags.push(cleaned);
+              if (!cleaned.startsWith('#')) tags.push(`#${cleaned}`);
+            } else if (t && typeof t === 'object') {
+              if (t.name) {
+                const cleaned = t.name.trim().toLowerCase();
+                tags.push(cleaned);
+                if (!cleaned.startsWith('#')) tags.push(`#${cleaned}`);
+              }
+              if (t.value && typeof t.value === 'string') {
+                tags.push(t.value.trim().toLowerCase());
+              }
+            }
           }
         }
 
-        // Extract hashtag tokens from description
+        // 2. People / Facial recognition (e.g. Toby, Zeke, Taya, Ewen, Rhys)
+        if (Array.isArray(item.people)) {
+          for (const p of item.people) {
+            if (p && p.name) {
+              const pName = p.name.trim().toLowerCase();
+              tags.push(pName);
+              tags.push(`#${pName}`);
+              tags.push(`#person:${pName}`);
+            }
+          }
+        }
+
+        // 3. Immich Smart Albums / Named Collections
+        if (Array.isArray(item.albums)) {
+          for (const a of item.albums) {
+            const aName = (a.albumName || a.title || a.name || '').toString().trim().toLowerCase();
+            if (aName) {
+              tags.push(aName);
+              tags.push(`#album:${aName}`);
+            }
+          }
+        }
+
+        // 4. Folder name / Parent Directory (Google Drive folder structure e.g. "South Street Alehouse")
+        const origPath = (item.originalPath || item.path || '') as string;
+        if (origPath) {
+          const parts = origPath.split(/[/\\]/).filter(Boolean);
+          if (parts.length > 1) {
+            const parentDir = parts[parts.length - 2].trim().toLowerCase();
+            if (parentDir.length > 2 && !['photos', 'images', 'uploads', 'drive', 'google drive'].includes(parentDir)) {
+              tags.push(parentDir);
+              tags.push(`#folder:${parentDir}`);
+            }
+          }
+        }
+
+        // 5. EXIF Location & City/State
+        if (item.exifInfo) {
+          if (item.exifInfo.city) tags.push(item.exifInfo.city.trim().toLowerCase());
+          if (item.exifInfo.state) tags.push(item.exifInfo.state.trim().toLowerCase());
+          if (item.exifInfo.country) tags.push(item.exifInfo.country.trim().toLowerCase());
+        }
+
+        // 6. Extract hashtag tokens from description
         const hashtagMatches = desc.match(/#\w+(:[\w-]+)?/g) || [];
         for (const m of hashtagMatches) {
-          if (!tags.includes(m)) tags.push(m);
+          if (!tags.includes(m.toLowerCase())) tags.push(m.toLowerCase());
         }
 
         // Extract gigId
@@ -967,16 +1024,65 @@ app.get('/api/photos/feed', authMiddleware, async (req: Request, res: Response) 
   }
 
   if (search) {
-    const q = search.toLowerCase();
-    list = list.filter((p) => {
-      return (
-        (p.venue && p.venue.toLowerCase().includes(q)) ||
-        (p.uploadedBy && p.uploadedBy.toLowerCase().includes(q)) ||
-        (p.originalName && p.originalName.toLowerCase().includes(q)) ||
-        (p.fileName && p.fileName.toLowerCase().includes(q)) ||
-        (Array.isArray(p.tags) && p.tags.some((t: string) => t.toLowerCase().includes(q)))
-      );
+    const q = search.toLowerCase().trim();
+    const qWords = q.split(/\s+/).filter(Boolean);
+
+    // 1. Text match across venue, originalName, fileName, uploader, and extracted tags/people/folders
+    let filteredList = list.filter((p) => {
+      const searchTarget = [
+        p.venue || '',
+        p.uploadedBy || '',
+        p.originalName || '',
+        p.fileName || '',
+        ...(Array.isArray(p.tags) ? p.tags : []),
+      ]
+        .join(' ')
+        .toLowerCase();
+
+      // Check full phrase match or all query words matching
+      if (searchTarget.includes(q)) return true;
+      if (qWords.length > 1 && qWords.every((w) => searchTarget.includes(w))) return true;
+      return false;
     });
+
+    // 2. Also query Immich's Smart Search (CLIP Machine Learning AI for visual items like "drums", "guitar", "crowd", "stage")
+    if (immichConfig.apiKey) {
+      try {
+        const smartUrl = `${immichConfig.immichUrl.replace(/\/+$/, '')}/api/search/smart`;
+        const smartRes = await fetch(smartUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...getImmichHeaders(),
+          },
+          body: JSON.stringify({
+            query: search,
+            size: 100,
+          }),
+        });
+
+        if (smartRes.ok) {
+          const smartData: any = await smartRes.json();
+          const smartItems = Array.isArray(smartData) ? smartData : (smartData.assets?.items || []);
+          const existingIds = new Set(filteredList.map((p) => p.id));
+
+          for (const item of smartItems) {
+            const immichId = `immich_${item.id}`;
+            if (!existingIds.has(immichId)) {
+              const cached = combinedMap.get(immichId);
+              if (cached) {
+                filteredList.push(cached);
+                existingIds.add(immichId);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[Moondyne Sync Server] Immich smart search error:', err);
+      }
+    }
+
+    list = filteredList;
   }
 
   // Sort descending by creation date
