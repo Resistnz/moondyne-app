@@ -163,27 +163,7 @@ class GigDetailScreen extends ConsumerWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildDetailTile(
-                                Icons.alarm,
-                                'Call Time',
-                                gig.callTime != null ? DateFormat('h:mm a').format(gig.callTime!) : 'TBD',
-                                iconColor: AppColors.accent,
-                              ),
-                            ),
-                            Expanded(
-                              child: _buildDetailTile(
-                                Icons.timer_outlined,
-                                'Play Length',
-                                '${gig.playDurationMinutes ?? 60} mins',
-                                iconColor: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
+
                         const SizedBox(height: 12),
                         Row(
                           children: [
@@ -504,7 +484,7 @@ class GigDetailScreen extends ConsumerWidget {
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             itemCount: photos.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 8),
+                            separatorBuilder: (_, _) => const SizedBox(width: 8),
                             itemBuilder: (context, idx) {
                               final p = photos[idx];
                               return GestureDetector(
@@ -536,7 +516,7 @@ class GigDetailScreen extends ConsumerWidget {
                         height: 60,
                         child: Center(child: CircularProgressIndicator(color: AppColors.primary)),
                       ),
-                      error: (_, __) => const SizedBox.shrink(),
+                      error: (_, _) => const SizedBox.shrink(),
                     );
                   },
                 ),
@@ -830,7 +810,7 @@ class GigDetailScreen extends ConsumerWidget {
               url,
               headers: token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const Center(
+              errorBuilder: (_, _, _) => const Center(
                 child: Icon(Icons.broken_image, color: AppColors.textSecondary, size: 24),
               ),
             );

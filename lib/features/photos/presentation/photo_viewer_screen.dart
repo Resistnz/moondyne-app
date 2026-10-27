@@ -129,7 +129,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                   ? Image.file(
                       _cachedFile!,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => _buildFallbackViewer(photo),
+                      errorBuilder: (_, _, _) => _buildFallbackViewer(photo),
                     )
                   : _buildFallbackViewer(photo),
             ),
@@ -326,13 +326,13 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
           );
         }
         final url = snapshot.data!;
-        return FutureBuilder<String?>(
-          future: ref.read(secureStorageProvider).getServerAuthToken(),
-          builder: (context, tokenSnap) {
-            final token = tokenSnap.data ?? '';
+        return FutureBuilder<Map<String, String>>(
+          future: ref.read(photoRepositoryProvider)?.getAuthHeaders() ?? Future.value({}),
+          builder: (context, headersSnap) {
+            final headers = headersSnap.data;
             return Image.network(
               url,
-              headers: token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
+              headers: headers != null && headers.isNotEmpty ? headers : null,
               fit: BoxFit.contain,
               loadingBuilder: (ctx, child, progress) {
                 if (progress == null) return child;
@@ -340,7 +340,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                   child: CircularProgressIndicator(color: AppColors.primary),
                 );
               },
-              errorBuilder: (_, __, ___) => Center(
+              errorBuilder: (_, _, _) => Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

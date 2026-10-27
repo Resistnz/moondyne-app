@@ -192,42 +192,36 @@ class _FinanceEntryDialogState extends ConsumerState<FinanceEntryDialog> {
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         key: ValueKey('status_$_type'),
+                        isExpanded: true,
                         initialValue: _type == 'income'
                             ? (_invoiceStatus == 'need_to_pay' ? 'pending' : _invoiceStatus)
                             : (_invoiceStatus == 'pending' ? 'need_to_pay' : _invoiceStatus),
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           labelText: 'Status',
-                          prefixIcon: Icon(
-                            _invoiceStatus == 'paid'
-                                ? Icons.check_circle_outline
-                                : (_type == 'income' ? Icons.schedule : Icons.error_outline),
-                            size: 18,
-                            color: _invoiceStatus == 'paid'
-                                ? AppColors.success
-                                : (_type == 'income' ? AppColors.warning : const Color(0xFFF97316)),
-                          ),
+                          contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                         ),
                         items: _type == 'income'
                             ? const [
-                                DropdownMenuItem(value: 'paid', child: Text('Received (Paid)')),
-                                DropdownMenuItem(value: 'pending', child: Text('Pending (Owed)')),
-                                DropdownMenuItem(value: 'overdue', child: Text('Overdue')),
+                                DropdownMenuItem(value: 'paid', child: Text('Paid', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'pending', child: Text('Pending', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'overdue', child: Text('Overdue', overflow: TextOverflow.ellipsis)),
                               ]
                             : const [
-                                DropdownMenuItem(value: 'paid', child: Text('Paid')),
-                                DropdownMenuItem(value: 'need_to_pay', child: Text('Need to Pay')),
+                                DropdownMenuItem(value: 'paid', child: Text('Paid', overflow: TextOverflow.ellipsis)),
+                                DropdownMenuItem(value: 'need_to_pay', child: Text('Unpaid', overflow: TextOverflow.ellipsis)),
                               ],
                         onChanged: (val) {
                           if (val != null) setState(() => _invoiceStatus = val);
                         },
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: TextFormField(
                         controller: _invoiceNumController,
                         decoration: InputDecoration(
                           labelText: _type == 'income' ? 'Invoice # (opt)' : 'Ref # (opt)',
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                         ),
                       ),
                     ),

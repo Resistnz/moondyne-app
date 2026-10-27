@@ -324,11 +324,18 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
 
   Widget _buildAssigneeBadge(String name) {
     Color color = AppColors.primary;
-    if (name.toLowerCase().contains('toby')) color = AppColors.memberToby;
-    else if (name.toLowerCase().contains('zeke')) color = AppColors.memberZeke;
-    else if (name.toLowerCase().contains('taya')) color = AppColors.memberTaya;
-    else if (name.toLowerCase().contains('ewen')) color = AppColors.memberEwen;
-    else if (name.toLowerCase().contains('rhys')) color = AppColors.memberRhys;
+    final lower = name.toLowerCase();
+    if (lower.contains('toby')) {
+      color = AppColors.memberToby;
+    } else if (lower.contains('zeke')) {
+      color = AppColors.memberZeke;
+    } else if (lower.contains('taya')) {
+      color = AppColors.memberTaya;
+    } else if (lower.contains('ewen')) {
+      color = AppColors.memberEwen;
+    } else if (lower.contains('rhys')) {
+      color = AppColors.memberRhys;
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

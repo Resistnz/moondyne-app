@@ -112,15 +112,19 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
   }
 
   Future<void> _showImmichLoginDialog() async {
+    final storage = ref.read(secureStorageProvider);
+    final currentImmichUrl = await storage.getImmichUrl();
+    final urlController = TextEditingController(text: currentImmichUrl);
     final emailController = TextEditingController();
     final passwordController = TextEditingController();
     bool isLoggingIn = false;
     String? errorText;
+    if (!mounted) return;
 
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) {
+        builder: (dialogCtx, setDialogState) {
           return AlertDialog(
             backgroundColor: AppColors.surface,
             title: Row(
@@ -136,10 +140,18 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'Log in with your Immich account to immediately index all existing band photos & 4K videos on http://152.67.103.169:2283.',
+                    'Log in with your Immich account to immediately index all existing band photos & videos with zero phone storage bloat.',
                     style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
                   ),
                   const SizedBox(height: 14),
+                  TextField(
+                    controller: urlController,
+                    decoration: const InputDecoration(
+                      labelText: 'Immich Server URL',
+                      prefixIcon: Icon(Icons.dns_outlined, size: 18),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: emailController,
                     keyboardType: TextInputType.emailAddress,
@@ -186,6 +198,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                         final result = await repo?.loginToImmich(
                           email: emailController.text,
                           password: passwordController.text,
+                          immichUrl: urlController.text.trim(),
                         );
 
                         if (result != null && result['success'] == true) {
@@ -231,11 +244,12 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
             icon: const Icon(Icons.sync, size: 20),
             tooltip: 'Sync Immich Library',
             onPressed: () async {
+              final scaffoldMessenger = ScaffoldMessenger.of(context);
               final repo = ref.read(photoRepositoryProvider);
               final count = await repo?.triggerImmichSync() ?? 0;
               _loadFeed(refresh: true);
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                scaffoldMessenger.showSnackBar(
                   SnackBar(
                     content: Text('Immich sync complete: $count assets'),
                     backgroundColor: AppColors.primary,
@@ -398,7 +412,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                           ? gigsAsync.when(
                               data: (gigs) => _buildByGigView(_photos, gigs),
                               loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-                              error: (_, __) => _buildAllPhotosGrid(_photos),
+                              error: (_, _) => _buildAllPhotosGrid(_photos),
                             )
                           : _buildAllPhotosGrid(_photos),
             ),
@@ -588,7 +602,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: gigPhotos.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, pIndex) {
                       final p = gigPhotos[pIndex];
                       return GestureDetector(
@@ -736,15 +750,15 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
           );
         }
         final url = snapshot.data!;
-        return FutureBuilder<String?>(
-          future: ref.read(secureStorageProvider).getServerAuthToken(),
-          builder: (context, tokenSnap) {
-            final token = tokenSnap.data ?? '';
+        return FutureBuilder<Map<String, String>>(
+          future: ref.read(photoRepositoryProvider)?.getAuthHeaders() ?? Future.value({}),
+          builder: (context, headersSnap) {
+            final headers = headersSnap.data;
             return Image.network(
               url,
-              headers: token.isNotEmpty ? {'Authorization': 'Bearer $token'} : null,
+              headers: headers != null && headers.isNotEmpty ? headers : null,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
+              errorBuilder: (_, _, _) => Container(
                 color: AppColors.surfaceLight,
                 child: Icon(
                   photo.isVideo ? Icons.videocam_outlined : Icons.image_outlined,

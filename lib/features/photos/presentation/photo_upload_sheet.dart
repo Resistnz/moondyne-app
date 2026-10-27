@@ -229,7 +229,7 @@ class _PhotoUploadSheetState extends ConsumerState<PhotoUploadSheet> {
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: _selectedFiles.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, index) {
                   return Stack(
                     children: [
@@ -273,7 +273,7 @@ class _PhotoUploadSheetState extends ConsumerState<PhotoUploadSheet> {
           gigsAsync.when(
             data: (gigs) {
               return DropdownButtonFormField<String?>(
-                value: _selectedGigId,
+                initialValue: _selectedGigId,
                 dropdownColor: AppColors.surface,
                 decoration: InputDecoration(
                   labelText: 'Link to Gig',
@@ -302,7 +302,7 @@ class _PhotoUploadSheetState extends ConsumerState<PhotoUploadSheet> {
               );
             },
             loading: () => const SizedBox.shrink(),
-            error: (_, __) => const SizedBox.shrink(),
+            error: (_, _) => const SizedBox.shrink(),
           ),
 
           const SizedBox(height: 12),

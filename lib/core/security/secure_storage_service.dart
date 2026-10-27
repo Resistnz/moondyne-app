@@ -76,6 +76,34 @@ class SecureStorageService {
     await _storage.write(key: AppConstants.keyLastSyncTime, value: time.toIso8601String());
   }
 
+  /// Immich Photo Vault URL (default http://152.67.103.169:2283)
+  Future<String> getImmichUrl() async {
+    final url = await _storage.read(key: 'moondyne_immich_url');
+    return url ?? 'http://152.67.103.169:2283';
+  }
+
+  Future<void> setImmichUrl(String url) async {
+    await _storage.write(key: 'moondyne_immich_url', value: url.trim());
+  }
+
+  /// Immich API Key / Access Token
+  Future<String?> getImmichToken() async {
+    return await _storage.read(key: 'moondyne_immich_api_key');
+  }
+
+  Future<void> setImmichToken(String token) async {
+    await _storage.write(key: 'moondyne_immich_api_key', value: token.trim());
+  }
+
+  /// Immich Connected User Email
+  Future<String?> getImmichUserEmail() async {
+    return await _storage.read(key: 'moondyne_immich_user_email');
+  }
+
+  Future<void> setImmichUserEmail(String email) async {
+    await _storage.write(key: 'moondyne_immich_user_email', value: email.trim());
+  }
+
   /// Wipe all secure keys if needed
   Future<void> clearAll() async {
     await _storage.deleteAll();

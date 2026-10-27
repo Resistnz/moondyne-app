@@ -137,13 +137,14 @@ class PhotoRepository {
   /// On-Demand Paginated Photo & Video Feed (ZERO permanent storage on phone)
   Future<PhotoFeedResult> fetchFeed({
     int page = 1,
-    int limit = 36,
+    int limit = 60,
     String? gigId,
     String? venue,
     String? search,
     String? tag,
     String? type,
   }) async {
+    // 1. Try companion sync server feed first
     try {
       final serverUrl = await _storage.getServerUrl();
       final token = await _storage.getServerAuthToken();
@@ -162,10 +163,11 @@ class PhotoRepository {
       final res = await http.get(
         uri,
         headers: {'Authorization': 'Bearer $token'},
-      ).timeout(const Duration(seconds: 10));
+      ).timeout(const Duration(seconds: 8));
 
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
+      final body = res.body.trim();
+      if (res.statusCode == 200 && (body.startsWith('{') || body.startsWith('['))) {
+        final data = jsonDecode(body);
         final rawList = data['photos'] as List<dynamic>? ?? [];
         final items = rawList.map((j) => PhotoFeedItem.fromJson(j as Map<String, dynamic>)).toList();
 
@@ -180,7 +182,76 @@ class PhotoRepository {
       }
     } catch (_) {}
 
-    // Fallback to local photos if offline
+    // 2. Direct Immich fallback if user has logged in
+    try {
+      final immichToken = await _storage.getImmichToken();
+      final immichUrl = await _storage.getImmichUrl();
+      final immichEmail = await _storage.getImmichUserEmail();
+
+      if (immichToken != null && immichToken.isNotEmpty) {
+        final searchUri = Uri.parse('$immichUrl/api/search/metadata');
+        final res = await http.post(
+          searchUri,
+          headers: {
+            'x-api-key': immichToken,
+            'Authorization': 'Bearer $immichToken',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'page': page,
+            'size': limit,
+            'type': ?type,
+            if (search != null && search.isNotEmpty) 'originalFileName': search,
+          }),
+        ).timeout(const Duration(seconds: 10));
+
+        final body = res.body.trim();
+        if (res.statusCode == 200 && (body.startsWith('{') || body.startsWith('['))) {
+          final data = jsonDecode(body);
+          final itemsJson = (data['assets'] != null && data['assets']['items'] is List)
+              ? data['assets']['items'] as List<dynamic>
+              : (data is List ? data : []);
+          final total = (data['assets'] != null && data['assets']['total'] is num)
+              ? (data['assets']['total'] as num).toInt()
+              : itemsJson.length;
+
+          final feedItems = <PhotoFeedItem>[];
+          for (final item in itemsJson) {
+            final m = item as Map<String, dynamic>;
+            final id = m['id'] as String? ?? '';
+            final assetType = m['type'] as String? ?? 'IMAGE';
+            final fileName = m['originalFileName'] as String? ?? 'media_$id.jpg';
+            final size = (m['originalFileSize'] as num?)?.toInt() ?? 0;
+            final createdAt = DateTime.tryParse(m['fileCreatedAt'] as String? ?? '') ?? DateTime.now();
+            final duration = m['duration'] as String?;
+
+            feedItems.add(PhotoFeedItem(
+              id: id,
+              fileName: fileName,
+              originalName: fileName,
+              fileSize: size,
+              mimeType: assetType == 'VIDEO' ? 'video/mp4' : 'image/jpeg',
+              type: assetType,
+              duration: duration,
+              uploadedBy: immichEmail ?? 'Moondyne',
+              uploadedAt: createdAt,
+              tags: [],
+            ));
+          }
+
+          return PhotoFeedResult(
+            photos: feedItems,
+            total: total,
+            page: page,
+            totalPages: (total / limit).ceil().clamp(1, 999),
+            hasImmichConnected: true,
+            userEmail: immichEmail,
+          );
+        }
+      }
+    } catch (_) {}
+
+    // 3. Fallback to local photos if offline
     final local = await getAllPhotos();
     final items = local
         .map((p) => PhotoFeedItem(
@@ -207,27 +278,50 @@ class PhotoRepository {
     );
   }
 
-  /// URL for streaming thumbnail on-demand with auth headers
+  /// URL for streaming thumbnail on-demand
   Future<String> getThumbnailUrl(String photoId) async {
+    final immichToken = await _storage.getImmichToken();
+    final immichUrl = await _storage.getImmichUrl();
+    if (immichToken != null && immichToken.isNotEmpty) {
+      return '$immichUrl/api/assets/$photoId/thumbnail';
+    }
     final serverUrl = await _storage.getServerUrl();
     return '$serverUrl/api/photos/asset/$photoId/thumbnail';
   }
 
   /// URL for streaming full-res original on-demand
   Future<String> getOriginalUrl(String photoId) async {
+    final immichToken = await _storage.getImmichToken();
+    final immichUrl = await _storage.getImmichUrl();
+    if (immichToken != null && immichToken.isNotEmpty) {
+      return '$immichUrl/api/assets/$photoId/original';
+    }
     final serverUrl = await _storage.getServerUrl();
     return '$serverUrl/api/photos/asset/$photoId/original';
+  }
+
+  /// HTTP Headers for streaming media (handles direct Immich and companion server)
+  Future<Map<String, String>> getAuthHeaders() async {
+    final immichToken = await _storage.getImmichToken();
+    if (immichToken != null && immichToken.isNotEmpty) {
+      return {
+        'x-api-key': immichToken,
+        'Authorization': 'Bearer $immichToken',
+      };
+    }
+    final serverToken = await _storage.getServerAuthToken();
+    return serverToken.isNotEmpty ? {'Authorization': 'Bearer $serverToken'} : {};
   }
 
   /// Downloads full-res file ONLY on-demand to volatile OS temporary cache (zero permanent phone bloat)
   Future<File?> downloadToTempCache(String photoId, String fileName, {String? mimeType}) async {
     try {
-      final serverUrl = await _storage.getServerUrl();
-      final token = await _storage.getServerAuthToken();
+      final originalUrl = await getOriginalUrl(photoId);
+      final headers = await getAuthHeaders();
 
       final res = await http.get(
-        Uri.parse('$serverUrl/api/photos/asset/$photoId/original'),
-        headers: {'Authorization': 'Bearer $token'},
+        Uri.parse(originalUrl),
+        headers: headers,
       ).timeout(const Duration(seconds: 40));
 
       if (res.statusCode == 200) {
@@ -250,6 +344,7 @@ class PhotoRepository {
     final tempFile = await downloadToTempCache(photo.id, photo.fileName, mimeType: photo.mimeType);
     if (tempFile != null && await tempFile.exists()) {
       final gigCaption = photo.venue != null ? 'Moondyne live at ${photo.venue}' : 'Moondyne live';
+      // ignore: deprecated_member_use
       await Share.shareXFiles(
         [XFile(tempFile.path, mimeType: photo.mimeType)],
         text: gigCaption,
@@ -259,12 +354,81 @@ class PhotoRepository {
     return false;
   }
 
-  /// Immich Account Login: authenticate with Immich username/password once
+  /// Immich Account Login: authenticate with Immich directly, safe from FormatException
   Future<Map<String, dynamic>> loginToImmich({
     required String email,
     required String password,
     String? immichUrl,
   }) async {
+    String rawUrl = (immichUrl != null && immichUrl.trim().isNotEmpty)
+        ? immichUrl.trim()
+        : await _storage.getImmichUrl();
+    if (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://')) {
+      rawUrl = 'http://$rawUrl';
+    }
+    final effectiveImmichUrl = rawUrl.replaceAll(RegExp(r'/+$'), '');
+
+    // 1. Direct Immich authentication
+    try {
+      final loginUri = Uri.parse('$effectiveImmichUrl/api/auth/login');
+      final immichRes = await http.post(
+        loginUri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email.trim(),
+          'password': password,
+        }),
+      ).timeout(const Duration(seconds: 10));
+
+      final body = immichRes.body.trim();
+      if ((immichRes.statusCode == 200 || immichRes.statusCode == 201) &&
+          (body.startsWith('{') || body.startsWith('['))) {
+        final immichData = jsonDecode(body) as Map<String, dynamic>;
+        final token = immichData['accessToken'] as String? ?? '';
+        if (token.isNotEmpty) {
+          await _storage.setImmichToken(token);
+          await _storage.setImmichUrl(effectiveImmichUrl);
+          await _storage.setImmichUserEmail(email.trim());
+
+          // Inform sync server in background
+          try {
+            final serverUrl = await _storage.getServerUrl();
+            final serverToken = await _storage.getServerAuthToken();
+            await http.post(
+              Uri.parse('$serverUrl/api/photos/config'),
+              headers: {
+                'Authorization': 'Bearer $serverToken',
+                'Content-Type': 'application/json',
+              },
+              body: jsonEncode({
+                'immichUrl': effectiveImmichUrl,
+                'apiKey': token,
+                'userEmail': email.trim(),
+              }),
+            ).timeout(const Duration(seconds: 5));
+          } catch (_) {}
+
+          onDataChanged?.call();
+          return {
+            'success': true,
+            'message': 'Connected to Immich successfully!',
+            'userEmail': email.trim(),
+          };
+        }
+      } else if (body.startsWith('{') || body.startsWith('[')) {
+        try {
+          final errJson = jsonDecode(body) as Map<String, dynamic>;
+          final msg = errJson['message'] ?? errJson['error'];
+          if (msg != null && msg.toString().isNotEmpty) {
+            return {'success': false, 'error': msg.toString()};
+          }
+        } catch (_) {}
+      } else if (immichRes.statusCode == 401) {
+        return {'success': false, 'error': 'Incorrect Immich email or password'};
+      }
+    } catch (_) {}
+
+    // 2. Sync server proxy fallback
     try {
       final serverUrl = await _storage.getServerUrl();
       final token = await _storage.getServerAuthToken();
@@ -278,16 +442,35 @@ class PhotoRepository {
         body: jsonEncode({
           'email': email.trim(),
           'password': password,
-          if (immichUrl != null && immichUrl.isNotEmpty) 'immichUrl': immichUrl.trim(),
+          'immichUrl': effectiveImmichUrl,
         }),
-      ).timeout(const Duration(seconds: 15));
+      ).timeout(const Duration(seconds: 12));
 
-      final data = jsonDecode(res.body) as Map<String, dynamic>;
-      if (res.statusCode == 200) {
-        onDataChanged?.call();
-        return {'success': true, 'message': data['message'] ?? 'Connected to Immich', 'total': data['totalAssets']};
+      final body = res.body.trim();
+      if (body.startsWith('{') || body.startsWith('[')) {
+        final data = jsonDecode(body) as Map<String, dynamic>;
+        if (res.statusCode == 200) {
+          final apiKey = data['apiKey'] as String?;
+          if (apiKey != null && apiKey.isNotEmpty) {
+            await _storage.setImmichToken(apiKey);
+            await _storage.setImmichUrl(effectiveImmichUrl);
+            await _storage.setImmichUserEmail(email.trim());
+          }
+          onDataChanged?.call();
+          return {
+            'success': true,
+            'message': data['message'] ?? 'Connected to Immich',
+            'total': data['totalAssets'],
+            'userEmail': email.trim(),
+          };
+        } else {
+          return {'success': false, 'error': data['error'] ?? 'Login failed (${res.statusCode})'};
+        }
       } else {
-        return {'success': false, 'error': data['error'] ?? 'Login failed'};
+        return {
+          'success': false,
+          'error': 'Cannot connect to Immich at $effectiveImmichUrl. Check URL and credentials.',
+        };
       }
     } catch (e) {
       return {'success': false, 'error': 'Connection error: $e'};
@@ -422,7 +605,7 @@ class PhotoRepository {
         body: jsonEncode({
           'immichUrl': immichUrl,
           'apiKey': apiKey,
-          if (userEmail != null) 'userEmail': userEmail,
+          'userEmail': ?userEmail,
         }),
       ).timeout(const Duration(seconds: 8));
       return res.statusCode == 200;

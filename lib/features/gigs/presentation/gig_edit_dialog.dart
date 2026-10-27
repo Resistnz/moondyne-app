@@ -24,13 +24,11 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
   late TextEditingController _addressController;
   late TextEditingController _payController;
   late TextEditingController _notesController;
-  late TextEditingController _durationController;
   late TextEditingController _otherBandsController;
   late TextEditingController _whatToBringController;
 
   late DateTime _gigDate;
   TimeOfDay? _loadInTime;
-  TimeOfDay? _callTime;
   TimeOfDay? _setStartTime;
   TimeOfDay? _setEndTime;
   String _status = 'confirmed';
@@ -52,9 +50,6 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
           : (g != null ? g.payAmount.toStringAsFixed(0) : '600'),
     );
     _notesController = TextEditingController(text: r?.notes ?? g?.notes ?? '');
-    _durationController = TextEditingController(
-      text: '${r?.playDurationMinutes ?? g?.playDurationMinutes ?? 60}',
-    );
     _otherBandsController = TextEditingController(text: r?.otherBands ?? g?.otherBands ?? '');
     _whatToBringController = TextEditingController(text: r?.whatToBring ?? g?.whatToBring ?? '');
 
@@ -66,14 +61,6 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
       _loadInTime = TimeOfDay.fromDateTime(g!.loadInTime!);
     } else {
       _loadInTime = const TimeOfDay(hour: 18, minute: 0);
-    }
-
-    if (r?.callTime != null) {
-      _callTime = TimeOfDay.fromDateTime(r!.callTime!);
-    } else if (g?.callTime != null) {
-      _callTime = TimeOfDay.fromDateTime(g!.callTime!);
-    } else {
-      _callTime = const TimeOfDay(hour: 18, minute: 30);
     }
 
     if (r?.setStartTime != null) {
@@ -103,7 +90,6 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
     _addressController.dispose();
     _payController.dispose();
     _notesController.dispose();
-    _durationController.dispose();
     _otherBandsController.dispose();
     _whatToBringController.dispose();
     super.dispose();
@@ -166,10 +152,8 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
                   if (parsed.venueAddress.isNotEmpty) _addressController.text = parsed.venueAddress;
                   _gigDate = parsed.gigDate;
                   if (parsed.loadInTime != null) _loadInTime = TimeOfDay.fromDateTime(parsed.loadInTime!);
-                  if (parsed.callTime != null) _callTime = TimeOfDay.fromDateTime(parsed.callTime!);
                   if (parsed.setStartTime != null) _setStartTime = TimeOfDay.fromDateTime(parsed.setStartTime!);
                   if (parsed.setEndTime != null) _setEndTime = TimeOfDay.fromDateTime(parsed.setEndTime!);
-                  _durationController.text = '${parsed.playDurationMinutes}';
                   if (parsed.otherBands.isNotEmpty) _otherBandsController.text = parsed.otherBands;
                   if (parsed.whatToBring.isNotEmpty) _whatToBringController.text = parsed.whatToBring;
                   if (parsed.notes.isNotEmpty) _notesController.text = parsed.notes;
@@ -286,7 +270,7 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
                 ),
                 const SizedBox(height: 12),
 
-                // Key Times: Load In, Call Time, Set Start, Set End
+                // Key Times: Load In, Set Start, Set End
                 Row(
                   children: [
                     Expanded(
@@ -301,22 +285,6 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
                         child: InputDecorator(
                           decoration: const InputDecoration(labelText: 'Load-in'),
                           child: Text(_loadInTime?.format(context) ?? 'Set'),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final picked = await showTimePicker(
-                            context: context,
-                            initialTime: _callTime ?? const TimeOfDay(hour: 18, minute: 30),
-                          );
-                          if (picked != null) setState(() => _callTime = picked);
-                        },
-                        child: InputDecorator(
-                          decoration: const InputDecoration(labelText: 'Call Time'),
-                          child: Text(_callTime?.format(context) ?? 'Set'),
                         ),
                       ),
                     ),
@@ -356,7 +324,7 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
                 ),
                 const SizedBox(height: 12),
 
-                // Pay, Duration & Status
+                // Pay & Status
                 Row(
                   children: [
                     Expanded(
@@ -369,27 +337,20 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _durationController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Play Length (mins)',
-                          suffixText: 'm',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: _status,
-                        decoration: const InputDecoration(labelText: 'Status'),
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Status',
+                          contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        ),
                         items: const [
-                          DropdownMenuItem(value: 'confirmed', child: Text('Confirmed')),
-                          DropdownMenuItem(value: 'completed', child: Text('Completed')),
-                          DropdownMenuItem(value: 'draft', child: Text('Draft / Inquiry')),
-                          DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
+                          DropdownMenuItem(value: 'confirmed', child: Text('Confirmed', overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(value: 'completed', child: Text('Completed', overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(value: 'draft', child: Text('Draft', overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(value: 'cancelled', child: Text('Cancelled', overflow: TextOverflow.ellipsis)),
                         ],
                         onChanged: (val) {
                           if (val != null) setState(() => _status = val);
@@ -458,15 +419,24 @@ class _GigEditDialogState extends ConsumerState<GigEditDialog> {
                     if (repo == null) return;
 
                     final pay = double.tryParse(_payController.text.trim()) ?? 0.0;
-                    final duration = int.tryParse(_durationController.text.trim()) ?? 60;
                     DateTime? loadInDateTime = _loadInTime != null ? _combineDateAndTime(_gigDate, _loadInTime!) : null;
-                    DateTime? callDateTime = _callTime != null ? _combineDateAndTime(_gigDate, _callTime!) : null;
                     DateTime? startDateTime = _setStartTime != null ? _combineDateAndTime(_gigDate, _setStartTime!) : null;
                     DateTime? endDateTime = _setEndTime != null ? _combineDateAndTime(_gigDate, _setEndTime!) : null;
 
-                    final callTimeDesc = _callTime != null
-                        ? 'Call time: ${_callTime!.hour.toString().padLeft(2, '0')}:${_callTime!.minute.toString().padLeft(2, '0')}'
-                        : 'Call time: Evening';
+                    // Automatically compute play duration from set times if available
+                    int duration = 60;
+                    if (startDateTime != null && endDateTime != null) {
+                      final diff = endDateTime.difference(startDateTime).inMinutes;
+                      if (diff > 0) duration = diff;
+                    }
+
+                    // Call time defaults to load-in or start time
+                    DateTime? callDateTime = loadInDateTime ?? startDateTime;
+                    final callTimeDesc = _loadInTime != null
+                        ? 'Load-in: ${_loadInTime!.hour.toString().padLeft(2, '0')}:${_loadInTime!.minute.toString().padLeft(2, '0')}'
+                        : (_setStartTime != null
+                            ? 'Set start: ${_setStartTime!.hour.toString().padLeft(2, '0')}:${_setStartTime!.minute.toString().padLeft(2, '0')}'
+                            : 'Evening');
 
                     if (isEditing) {
                       await repo.updateGig(
