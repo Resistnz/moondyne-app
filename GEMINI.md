@@ -5,7 +5,7 @@ See [docs/SETUP_GUIDE.md](file:///c:/Users/tobyf/Documents/Programming/Band%20Ma
 
 ## Core Directives
 - **Band**: Moondyne (Rock original & cover band, Western Australia)
-- **App Name**: Moondyne BandHQ
+- **App Name**: Moondyne
 - **Framework**: Flutter 3.44.9 (pinned with FVM)
 - **State**: Flutter Riverpod
 - **Database**: Drift + SQLCipher (encrypted SQLite with AES-256 PRAGMA key)

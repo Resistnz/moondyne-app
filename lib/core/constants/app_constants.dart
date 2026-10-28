@@ -1,5 +1,5 @@
 class AppConstants {
-  static const String appName = 'Moondyne BandHQ';
+  static const String appName = 'Moondyne';
   static const String bandName = 'Moondyne';
 
   // Oracle VM Central Sync Defaults

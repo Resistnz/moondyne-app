@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Moondyne Band</string>
+	<string>Moondyne</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>moondyne_band</string>
+	<string>Moondyne</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -27,11 +27,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Moondyne BandHQ needs camera access to photograph and transcribe handwritten setlists.</string>
+	<string>Moondyne needs camera access to photograph and transcribe handwritten setlists.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Moondyne BandHQ needs photo library access to import setlist photos.</string>
+	<string>Moondyne needs photo library access to import setlist photos.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Moondyne BandHQ needs calendar access to sync gig dates and call times.</string>
+	<string>Moondyne needs calendar access to sync gig dates and call times.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

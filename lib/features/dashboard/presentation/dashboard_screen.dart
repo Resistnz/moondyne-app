@@ -32,9 +32,35 @@ class DashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 16,
+        titleSpacing: 12,
         title: Row(
           children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(6),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.3),
+                    blurRadius: 4,
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset('assets/images/moondyne_logo.png', fit: BoxFit.cover),
+            ),
+            const SizedBox(width: 8),
+            const Text(
+              'Moondyne',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.8,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(width: 10),
             // Active Member Switcher Pill
             membersAsync.when(
               data: (members) {
