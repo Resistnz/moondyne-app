@@ -721,172 +721,228 @@ class DashboardScreen extends ConsumerWidget {
     AsyncValue<List<Email>> emailsAsync,
     AsyncValue<List<Task>> tasksAsync,
   ) {
-    // 1. Check for pending email action/review
-    final emailBanner = emailsAsync.when(
-      data: (emails) {
-        final pendingActionEmails = emails
-            .where((e) => e.draftStatus == 'pending_review' || e.draftStatus == 'needs_action')
-            .toList();
-        if (pendingActionEmails.isEmpty) return null;
+    final alertWidgets = <Widget>[];
+    final matchedTaskIds = <String>{};
 
-        final firstEmail = pendingActionEmails.first;
-        final combined = '${firstEmail.subject}\n${firstEmail.bodyText}'.toLowerCase();
-        final isInvoice = combined.contains('invoice') || combined.contains('tax invoice') || combined.contains('remittance');
+    // 1. Pending Email Action Banners
+    emailsAsync.whenData((emails) {
+      final pendingActionEmails = emails
+          .where((e) => e.draftStatus == 'pending_review' || e.draftStatus == 'needs_action')
+          .toList();
 
-        final accentColor = isInvoice ? AppColors.warning : AppColors.accent;
-        final actionIcon = isInvoice ? Icons.receipt_long : Icons.mail_outline;
-
+      for (final email in pendingActionEmails) {
         Task? matchingTask;
         tasksAsync.whenData((tasks) {
           matchingTask = tasks
               .where((t) =>
                   t.status != 'done' &&
-                  (t.title.contains(firstEmail.senderName ?? '') ||
-                      t.description?.contains(firstEmail.subject) == true))
+                  (t.title.contains(email.senderName ?? '') ||
+                      t.description?.contains(email.subject) == true))
               .firstOrNull;
         });
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: accentColor.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: accentColor.withValues(alpha: 0.35)),
-          ),
-          child: Row(
-            children: [
-              Icon(actionIcon, size: 18, color: accentColor),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  firstEmail.subject,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                ),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: accentColor,
-                  foregroundColor: Colors.white,
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                ),
-                child: const Text('Review', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                onPressed: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) => EmailDraftSheet(
-                      email: firstEmail,
-                      linkedTask: matchingTask,
-                    ),
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-      },
-      loading: () => null,
-      error: (_, _) => null,
+        if (matchingTask != null) {
+          matchedTaskIds.add(matchingTask!.id);
+        }
+
+        alertWidgets.add(_buildEmailActionBanner(context, email, matchingTask));
+      }
+    });
+
+    // 2. Pending Urgent / Action Required Tasks (all of them, deduplicating any displayed above as email banners)
+    tasksAsync.whenData((tasks) {
+      final urgentTasks = tasks
+          .where((t) =>
+              t.status != 'done' &&
+              !matchedTaskIds.contains(t.id) &&
+              (t.priority.toLowerCase() == 'urgent' ||
+                  t.title.toUpperCase().contains('ACTION REQUIRED')))
+          .toList();
+
+      for (final task in urgentTasks) {
+        alertWidgets.add(_buildUrgentTaskBanner(context, task));
+      }
+    });
+
+    if (alertWidgets.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: alertWidgets,
+      ),
     );
+  }
 
-    if (emailBanner != null) return emailBanner;
+  Widget _buildUrgentTaskBanner(BuildContext context, Task task) {
+    final cleanTitle = task.title.replaceAll(RegExp(r'^\[ACTION REQUIRED\]\s*', caseSensitive: false), '');
+    final isWholeBand = task.assignedTo == 'Whole Band' || task.assignedTo == 'Band';
 
-    // 2. If no pending email, check for pending Action Required tasks
-    return tasksAsync.when(
-      data: (tasks) {
-        final urgentTasks = tasks
-            .where((t) =>
-                t.status != 'done' &&
-                (t.priority.toLowerCase() == 'urgent' ||
-                    t.title.toUpperCase().contains('ACTION REQUIRED')))
-            .toList();
+    void openDetails() {
+      showDialog(
+        context: context,
+        builder: (_) => TaskEditDialog(existingTask: task),
+      );
+    }
 
-        if (urgentTasks.isEmpty) return const SizedBox.shrink();
-
-        final topTask = urgentTasks.first;
-        final cleanTitle = topTask.title.replaceAll(RegExp(r'^\[ACTION REQUIRED\]\s*', caseSensitive: false), '');
-
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: AppColors.error.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.bolt, size: 20, color: AppColors.error),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: AppColors.error.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                          child: const Text(
-                            'ACTION REQUIRED',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.error,
-                              letterSpacing: 0.5,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: openDetails,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                const Icon(Icons.bolt, size: 20, color: AppColors.error),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: AppColors.error.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                            child: const Text(
+                              'ACTION REQUIRED',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.error,
+                                letterSpacing: 0.5,
+                              ),
                             ),
                           ),
-                        ),
-                        if (topTask.assignedTo != null && topTask.assignedTo!.isNotEmpty) ...[
-                          const SizedBox(width: 6),
-                          Text(
-                            topTask.assignedTo!,
-                            style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
-                          ),
+                          if (task.assignedTo != null && task.assignedTo!.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            if (isWholeBand)
+                              const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.groups, size: 10, color: AppColors.secondary),
+                                  SizedBox(width: 3),
+                                  Text(
+                                    'Whole Band',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.secondary,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else
+                              Text(
+                                task.assignedTo!,
+                                style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                              ),
+                          ],
                         ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      cleanTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                    ),
-                  ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        cleanTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.error,
-                  foregroundColor: Colors.white,
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.error,
+                    foregroundColor: Colors.white,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
+                  onPressed: openDetails,
+                  child: const Text('Resolve', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
-                child: const Text('Resolve', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (_) => TaskEditDialog(existingTask: topTask),
-                  );
-                },
-              ),
-            ],
+              ],
+            ),
           ),
-        );
-      },
-      loading: () => const SizedBox.shrink(),
-      error: (_, _) => const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmailActionBanner(BuildContext context, Email email, Task? matchingTask) {
+    final combined = '${email.subject}\n${email.bodyText}'.toLowerCase();
+    final isInvoice = combined.contains('invoice') || combined.contains('tax invoice') || combined.contains('remittance');
+
+    final accentColor = isInvoice ? AppColors.warning : AppColors.accent;
+    final actionIcon = isInvoice ? Icons.receipt_long : Icons.mail_outline;
+
+    void openDetails() {
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => EmailDraftSheet(
+          email: email,
+          linkedTask: matchingTask,
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: accentColor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: openDetails,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Icon(actionIcon, size: 18, color: accentColor),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    email.subject,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accentColor,
+                    foregroundColor: Colors.white,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  ),
+                  onPressed: openDetails,
+                  child: const Text('Review', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
