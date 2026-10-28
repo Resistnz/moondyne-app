@@ -54,12 +54,6 @@ class _MainScaffoldState extends ConsumerState<MainScaffold> {
                       height: 46,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.3),
-                            blurRadius: 8,
-                          ),
-                        ],
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: Image.asset(

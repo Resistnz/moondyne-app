@@ -8,8 +8,14 @@ import '../../../core/providers/feature_providers.dart';
 class TaskEditDialog extends ConsumerStatefulWidget {
   final Task? existingTask;
   final String? defaultStatus;
+  final bool isActionRequiredDefault;
 
-  const TaskEditDialog({super.key, this.existingTask, this.defaultStatus});
+  const TaskEditDialog({
+    super.key,
+    this.existingTask,
+    this.defaultStatus,
+    this.isActionRequiredDefault = false,
+  });
 
   @override
   ConsumerState<TaskEditDialog> createState() => _TaskEditDialogState();
@@ -20,6 +26,7 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
   late TextEditingController _titleController;
   late TextEditingController _descController;
 
+  bool _isActionRequired = false;
   String? _assignedTo;
   DateTime? _dueDate;
   String _priority = 'medium';
@@ -29,11 +36,16 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
   void initState() {
     super.initState();
     final t = widget.existingTask;
+    _isActionRequired = widget.isActionRequiredDefault ||
+        (t != null && (t.priority.toLowerCase() == 'urgent' || t.title.toLowerCase().contains('action required')));
     _titleController = TextEditingController(text: t?.title ?? '');
     _descController = TextEditingController(text: t?.description ?? '');
-    _assignedTo = t?.assignedTo ?? ref.read(activeMemberProvider);
-    _dueDate = t?.dueDate ?? DateTime.now().add(const Duration(days: 3));
-    _priority = t?.priority ?? 'medium';
+    _assignedTo = t?.assignedTo ?? (widget.isActionRequiredDefault ? 'Whole Band' : ref.read(activeMemberProvider));
+    _dueDate = t?.dueDate ??
+        (widget.isActionRequiredDefault
+            ? DateTime.now().add(const Duration(days: 1))
+            : DateTime.now().add(const Duration(days: 3)));
+    _priority = t?.priority ?? (widget.isActionRequiredDefault ? 'urgent' : 'medium');
     _status = t?.status ?? widget.defaultStatus ?? 'todo';
   }
 
@@ -74,6 +86,90 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
                   ],
                 ),
                 const SizedBox(height: 16),
+                // Action Required (Band Alert) Toggle Banner
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () {
+                    setState(() {
+                      _isActionRequired = !_isActionRequired;
+                      if (_isActionRequired) {
+                        _priority = 'urgent';
+                        _dueDate ??= DateTime.now().add(const Duration(days: 1));
+                      } else {
+                        _priority = 'medium';
+                      }
+                    });
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _isActionRequired ? AppColors.error.withValues(alpha: 0.12) : AppColors.surfaceLight,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: _isActionRequired ? AppColors.error : AppColors.border,
+                        width: _isActionRequired ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: (_isActionRequired ? AppColors.error : AppColors.textMuted).withValues(alpha: 0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.bolt,
+                            size: 16,
+                            color: _isActionRequired ? AppColors.error : AppColors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Action Required (Band Alert)',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                  color: _isActionRequired ? AppColors.error : AppColors.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                _isActionRequired
+                                    ? 'Urgent • Surfaces as top alert banner for band'
+                                    : 'Toggle to flag as urgent action for the band',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: _isActionRequired ? AppColors.error : AppColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: _isActionRequired,
+                          activeThumbColor: AppColors.error,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (val) {
+                            setState(() {
+                              _isActionRequired = val;
+                              if (val) {
+                                _priority = 'urgent';
+                                _dueDate ??= DateTime.now().add(const Duration(days: 1));
+                              } else {
+                                _priority = 'medium';
+                              }
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 TextFormField(
                   controller: _titleController,
                   decoration: const InputDecoration(labelText: 'Title'),
@@ -86,28 +182,60 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
                   decoration: const InputDecoration(labelText: 'Description'),
                 ),
                 const SizedBox(height: 12),
-                // Assign to Band Member
+                // Assign to Band Member or Whole Band
                 membersAsync.when(
                   data: (members) {
+                    final memberNames = members.map((m) => m.name).toList();
+                    String selectedVal = 'Whole Band';
+                    if (_assignedTo != null && _assignedTo!.isNotEmpty) {
+                      if (_assignedTo == 'Band' || _assignedTo == 'Whole Band') {
+                        selectedVal = 'Whole Band';
+                      } else if (memberNames.contains(_assignedTo)) {
+                        selectedVal = _assignedTo!;
+                      }
+                    }
+
                     return DropdownButtonFormField<String>(
-                      initialValue: members.any((m) => m.name == _assignedTo) ? _assignedTo : members.firstOrNull?.name,
+                      initialValue: selectedVal,
                       decoration: const InputDecoration(labelText: 'Assignee'),
-                      items: members.map((m) {
-                        return DropdownMenuItem(
-                          value: m.name,
+                      items: [
+                        DropdownMenuItem(
+                          value: 'Whole Band',
                           child: Row(
                             children: [
-                              CircleAvatar(
-                                radius: 10,
-                                backgroundColor: Color(m.avatarColorValue),
-                                child: Text(m.name[0], style: const TextStyle(fontSize: 10, color: Colors.white)),
+                              Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: BoxDecoration(
+                                  color: AppColors.secondary.withValues(alpha: 0.2),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.groups, size: 14, color: AppColors.secondary),
                               ),
                               const SizedBox(width: 8),
-                              Text('${m.name} (${m.role})'),
+                              const Text(
+                                'Whole Band (All Members)',
+                                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary),
+                              ),
                             ],
                           ),
-                        );
-                      }).toList(),
+                        ),
+                        ...members.map((m) {
+                          return DropdownMenuItem(
+                            value: m.name,
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 10,
+                                  backgroundColor: Color(m.avatarColorValue),
+                                  child: Text(m.name[0], style: const TextStyle(fontSize: 10, color: Colors.white)),
+                                ),
+                                const SizedBox(width: 8),
+                                Text('${m.name} (${m.role})'),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
                       onChanged: (val) => setState(() => _assignedTo = val),
                     );
                   },
@@ -129,7 +257,12 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
                           DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
                         ],
                         onChanged: (val) {
-                          if (val != null) setState(() => _priority = val);
+                          if (val != null) {
+                            setState(() {
+                              _priority = val;
+                              _isActionRequired = val == 'urgent';
+                            });
+                          }
                         },
                       ),
                     ),
@@ -210,24 +343,33 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
                           final repo = ref.read(taskRepositoryProvider);
                           if (repo == null) return;
 
+                          String title = _titleController.text.trim();
+                          if (_isActionRequired && !title.toUpperCase().contains('ACTION REQUIRED')) {
+                            title = '[ACTION REQUIRED] $title';
+                          } else if (!_isActionRequired) {
+                            title = title.replaceAll(RegExp(r'^\[ACTION REQUIRED\]\s*', caseSensitive: false), '');
+                          }
+                          final effectivePriority = _isActionRequired ? 'urgent' : _priority;
+                          final effectiveAssigned = _assignedTo ?? 'Whole Band';
+
                           if (isEditing) {
                             await repo.updateTask(
                               widget.existingTask!.toCompanion(true).copyWith(
-                                title: Value(_titleController.text.trim()),
+                                title: Value(title),
                                 description: Value(_descController.text.trim()),
-                                assignedTo: Value(_assignedTo),
+                                assignedTo: Value(effectiveAssigned),
                                 dueDate: Value(_dueDate),
-                                priority: Value(_priority),
+                                priority: Value(effectivePriority),
                                 status: Value(_status),
                               ),
                             );
                           } else {
                             final taskId = await repo.addTask(
-                              title: _titleController.text.trim(),
+                              title: title,
                               description: _descController.text.trim(),
-                              assignedTo: _assignedTo,
+                              assignedTo: effectiveAssigned,
                               dueDate: _dueDate,
-                              priority: _priority,
+                              priority: effectivePriority,
                               status: _status,
                             );
 
@@ -236,8 +378,8 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
                             await notifications.showTaskReminderNotification(
                               id: taskId.hashCode,
                               taskId: taskId,
-                              title: _titleController.text.trim(),
-                              assignedTo: _assignedTo ?? 'Band Member',
+                              title: title,
+                              assignedTo: effectiveAssigned,
                               dueStatus: _dueDate != null ? DateFormat('d MMM').format(_dueDate!) : 'Upcoming',
                             );
                           }

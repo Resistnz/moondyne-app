@@ -32,43 +32,17 @@ class DashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 12,
-        title: Row(
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.3),
-                    blurRadius: 4,
-                  ),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Image.asset('assets/images/moondyne_logo.png', fit: BoxFit.cover),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Moondyne',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 0.8,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(width: 10),
-            // Active Member Switcher Pill
-            membersAsync.when(
-              data: (members) {
-                final current = members.firstWhere(
-                  (m) => m.name == activeMember,
-                  orElse: () => members.first,
-                );
-                return InkWell(
+        titleSpacing: 16,
+        title: membersAsync.when(
+          data: (members) {
+            final current = members.firstWhere(
+              (m) => m.name == activeMember,
+              orElse: () => members.first,
+            );
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                InkWell(
                   borderRadius: BorderRadius.circular(20),
                   onTap: () {
                     _showMemberPicker(context, ref, members, activeMember);
@@ -105,12 +79,12 @@ class DashboardScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                );
-              },
-              loading: () => const SizedBox.shrink(),
-              error: (_, _) => const SizedBox.shrink(),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
+          loading: () => const SizedBox.shrink(),
+          error: (_, _) => const SizedBox.shrink(),
         ),
         actions: [
           // Minimalist Sync Dot
@@ -486,14 +460,16 @@ class DashboardScreen extends ConsumerWidget {
               // 4. Tasks for Active Member
               tasksAsync.when(
                 data: (tasks) {
-                  // Only show active tasks for this member (or unassigned/band)
+                  // Show active tasks for this member or whole band
                   final activeTasks = tasks
                       .where((t) =>
                           t.status != 'done' &&
                           (t.assignedTo == null ||
                               t.assignedTo!.isEmpty ||
                               t.assignedTo == activeMember ||
-                              t.assignedTo == 'Band'))
+                              t.assignedTo == 'Band' ||
+                              t.assignedTo == 'Whole Band' ||
+                              t.assignedTo?.toLowerCase() == 'whole band'))
                       .take(3)
                       .toList();
 
@@ -504,12 +480,30 @@ class DashboardScreen extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text('Tasks • $activeMember', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                          IconButton(
-                            iconSize: 18,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            icon: const Icon(Icons.add, color: AppColors.primaryLight),
-                            onPressed: () => showDialog(context: context, builder: (_) => const TaskEditDialog()),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                iconSize: 18,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                tooltip: 'Action Required Alert',
+                                icon: const Icon(Icons.bolt, color: AppColors.error),
+                                onPressed: () => showDialog(
+                                  context: context,
+                                  builder: (_) => const TaskEditDialog(isActionRequiredDefault: true),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              IconButton(
+                                iconSize: 18,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(),
+                                tooltip: 'New Task',
+                                icon: const Icon(Icons.add, color: AppColors.primaryLight),
+                                onPressed: () => showDialog(context: context, builder: (_) => const TaskEditDialog()),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -526,6 +520,7 @@ class DashboardScreen extends ConsumerWidget {
                       else
                         ...activeTasks.map((t) {
                           final isHighOrUrgent = t.priority.toLowerCase() == 'urgent' || t.priority.toLowerCase() == 'high';
+                          final isWholeBand = t.assignedTo == 'Whole Band' || t.assignedTo == 'Band';
                           return Card(
                             margin: const EdgeInsets.only(bottom: 6),
                             color: isHighOrUrgent ? AppColors.error.withValues(alpha: 0.08) : AppColors.surface,
@@ -556,9 +551,40 @@ class DashboardScreen extends ConsumerWidget {
                                 t.title,
                                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                               ),
-                              subtitle: t.dueDate != null
-                                  ? Text(DateFormat('d MMM').format(t.dueDate!), style: const TextStyle(color: AppColors.textMuted, fontSize: 11))
-                                  : null,
+                              subtitle: Row(
+                                children: [
+                                  if (isWholeBand) ...[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.secondary.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.groups, size: 10, color: AppColors.secondary),
+                                          SizedBox(width: 3),
+                                          Text(
+                                            'Whole Band',
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.secondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  if (t.dueDate != null)
+                                    Text(
+                                      DateFormat('d MMM').format(t.dueDate!),
+                                      style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                                    ),
+                                ],
+                              ),
                               trailing: isHighOrUrgent
                                   ? Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
@@ -695,12 +721,13 @@ class DashboardScreen extends ConsumerWidget {
     AsyncValue<List<Email>> emailsAsync,
     AsyncValue<List<Task>> tasksAsync,
   ) {
-    return emailsAsync.when(
+    // 1. Check for pending email action/review
+    final emailBanner = emailsAsync.when(
       data: (emails) {
         final pendingActionEmails = emails
             .where((e) => e.draftStatus == 'pending_review' || e.draftStatus == 'needs_action')
             .toList();
-        if (pendingActionEmails.isEmpty) return const SizedBox.shrink();
+        if (pendingActionEmails.isEmpty) return null;
 
         final firstEmail = pendingActionEmails.first;
         final combined = '${firstEmail.subject}\n${firstEmail.bodyText}'.toLowerCase();
@@ -756,6 +783,101 @@ class DashboardScreen extends ConsumerWidget {
                       email: firstEmail,
                       linkedTask: matchingTask,
                     ),
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
+      loading: () => null,
+      error: (_, _) => null,
+    );
+
+    if (emailBanner != null) return emailBanner;
+
+    // 2. If no pending email, check for pending Action Required tasks
+    return tasksAsync.when(
+      data: (tasks) {
+        final urgentTasks = tasks
+            .where((t) =>
+                t.status != 'done' &&
+                (t.priority.toLowerCase() == 'urgent' ||
+                    t.title.toUpperCase().contains('ACTION REQUIRED')))
+            .toList();
+
+        if (urgentTasks.isEmpty) return const SizedBox.shrink();
+
+        final topTask = urgentTasks.first;
+        final cleanTitle = topTask.title.replaceAll(RegExp(r'^\[ACTION REQUIRED\]\s*', caseSensitive: false), '');
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.error.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.bolt, size: 20, color: AppColors.error),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: AppColors.error.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: const Text(
+                            'ACTION REQUIRED',
+                            style: TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.error,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                        if (topTask.assignedTo != null && topTask.assignedTo!.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            topTask.assignedTo!,
+                            style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      cleanTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.error,
+                  foregroundColor: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+                child: const Text('Resolve', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => TaskEditDialog(existingTask: topTask),
                   );
                 },
               ),

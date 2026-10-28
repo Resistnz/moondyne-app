@@ -2,7 +2,7 @@ import os
 import json
 from PIL import Image
 
-SRC_LOGO = r"C:\Users\tobyf\.gemini\antigravity-ide\brain\f77c3c3d-08be-44d8-a80b-f12a233f011d\moondyne_app_logo_1793181193190.jpg"
+SRC_LOGO = r"C:\Users\tobyf\.gemini\antigravity-ide\brain\f77c3c3d-08be-44d8-a80b-f12a233f011d\flat_moon_logo_1793182745110.jpg"
 WORKSPACE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def generate_icons():

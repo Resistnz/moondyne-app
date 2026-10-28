@@ -25,6 +25,18 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tasks'),
+        actions: [
+          IconButton(
+            tooltip: 'New Action Required Alert',
+            icon: const Icon(Icons.bolt, color: AppColors.error),
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (_) => const TaskEditDialog(isActionRequiredDefault: true),
+              );
+            },
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
@@ -66,6 +78,8 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                   children: [
                     _buildMemberChip('All', null, null),
                     const SizedBox(width: 6),
+                    _buildMemberChip('Whole Band', 'Whole Band', AppColors.secondary, icon: Icons.groups),
+                    const SizedBox(width: 6),
                     ...members.map((m) {
                       return Padding(
                         padding: const EdgeInsets.only(right: 6),
@@ -87,7 +101,15 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
               data: (allTasks) {
                 final filtered = allTasks.where((t) {
                   if (_selectedStatus != 'all' && t.status != _selectedStatus) return false;
-                  if (_selectedMember != null && t.assignedTo != _selectedMember) return false;
+                  if (_selectedMember != null) {
+                    final assigned = t.assignedTo ?? '';
+                    final isWholeBand = assigned.toLowerCase().contains('whole band') || assigned.toLowerCase() == 'band';
+                    if (_selectedMember == 'Whole Band') {
+                      if (!isWholeBand) return false;
+                    } else {
+                      if (assigned != _selectedMember && !isWholeBand) return false;
+                    }
+                  }
                   return true;
                 }).toList();
 
@@ -206,18 +228,20 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     );
   }
 
-  Widget _buildMemberChip(String label, String? memberName, Color? color) {
+  Widget _buildMemberChip(String label, String? memberName, Color? color, {IconData? icon}) {
     final isSelected = _selectedMember == memberName;
     return FilterChip(
       selected: isSelected,
       showCheckmark: false,
-      avatar: color != null
-          ? CircleAvatar(
-              radius: 7,
-              backgroundColor: color,
-              child: Text(label[0], style: const TextStyle(fontSize: 8, color: Colors.white, fontWeight: FontWeight.bold)),
-            )
-          : null,
+      avatar: icon != null
+          ? Icon(icon, size: 13, color: isSelected ? Colors.white : (color ?? AppColors.textSecondary))
+          : (color != null
+              ? CircleAvatar(
+                  radius: 7,
+                  backgroundColor: color,
+                  child: Text(label[0], style: const TextStyle(fontSize: 8, color: Colors.white, fontWeight: FontWeight.bold)),
+                )
+              : null),
       label: Text(label),
       labelStyle: TextStyle(
         fontSize: 11,
@@ -335,6 +359,30 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
   Widget _buildAssigneeBadge(String name) {
     Color color = AppColors.primary;
     final lower = name.toLowerCase();
+    final isWholeBand = lower.contains('whole band') || lower == 'band' || lower == 'all';
+
+    if (isWholeBand) {
+      color = AppColors.secondary;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.groups, size: 11, color: color),
+            const SizedBox(width: 4),
+            Text(
+              'Whole Band',
+              style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+      );
+    }
+
     if (lower.contains('toby')) {
       color = AppColors.memberToby;
     } else if (lower.contains('zeke')) {
