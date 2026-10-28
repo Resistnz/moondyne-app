@@ -30,6 +30,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
   bool _hasImmichConnected = false;
   String? _userEmail;
   List<PhotoFeedItem> _photos = [];
+  List<String> _venueTags = [];
 
   Timer? _debounceTimer;
 
@@ -82,6 +83,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
           _totalCount = res.total;
           _hasImmichConnected = res.hasImmichConnected;
           _userEmail = res.userEmail;
+          _venueTags = repo.availableVenueTags;
           if (refresh || page == 1) {
             _photos = res.photos;
           } else {
@@ -394,7 +396,13 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                     _buildQuickSearchChip('Guitar'),
                     _buildQuickSearchChip('Stage'),
                     _buildQuickSearchChip('Crowd'),
-                    _buildQuickSearchChip('BTS'),
+                    // Dynamic Venue Location Tag Chips from Immich
+                    if (_venueTags.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Container(width: 1, height: 20, color: AppColors.border),
+                      const SizedBox(width: 8),
+                      ..._venueTags.take(6).map((venueName) => _buildQuickSearchChip(venueName)),
+                    ],
                   ],
                 ),
               ),
@@ -521,14 +529,14 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                       child: const Icon(Icons.play_arrow, size: 14, color: Colors.white),
                     ),
                   ),
-                // Venue label bottom overlay
-                if (photo.venue != null)
+                // Venue label bottom overlay (Immich location tag only - blank if none)
+                if (photo.venue != null && photo.venue!.trim().isNotEmpty)
                   Positioned(
                     bottom: 0,
                     left: 0,
                     right: 0,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
                           colors: [Colors.transparent, Colors.black87],
@@ -536,15 +544,24 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                           end: Alignment.bottomCenter,
                         ),
                       ),
-                      child: Text(
-                        photo.venue!,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.location_on, size: 10, color: AppColors.primary),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              photo.venue!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

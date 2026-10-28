@@ -348,6 +348,19 @@ function getImmichCandidateUrls(): string[] {
   return [...new Set(candidates)];
 }
 
+// Helper to extract assets from any Immich search response (SearchAssetResponseDto items, assets.items, or arrays)
+function extractImmichAssetList(data: any): any[] {
+  if (!data) return [];
+  if (Array.isArray(data)) return data;
+  if (typeof data === 'object') {
+    if (Array.isArray(data.items)) return data.items;
+    if (Array.isArray(data.assets)) return data.assets;
+    if (data.assets && Array.isArray(data.assets.items)) return data.assets.items;
+    if (Array.isArray(data.results)) return data.results;
+  }
+  return [];
+}
+
 // Fetch and index all existing assets from Immich
 async function syncImmichLibrary(): Promise<number> {
   if (!immichConfig.apiKey) {
@@ -359,10 +372,36 @@ async function syncImmichLibrary(): Promise<number> {
     const candidateUrls = getImmichCandidateUrls();
     let rawAssets: any[] = [];
     let successfulBaseUrl = '';
+    const tagVenueMap = new Map<string, string>();
 
     for (const baseUrl of candidateUrls) {
       try {
         console.log(`[Moondyne Sync Server] Attempting Immich sync at ${baseUrl}...`);
+
+        // Index Immich venue tags and asset mappings
+        try {
+          const tagsRes = await fetch(`${baseUrl}/api/tags`, { headers: getImmichHeaders() });
+          if (tagsRes.ok) {
+            const tagsData: any = await tagsRes.json();
+            const tagList = Array.isArray(tagsData) ? tagsData : (tagsData.tags || []);
+            for (const tag of tagList) {
+              if (tag && tag.id && tag.name) {
+                const tSearchRes = await fetch(`${baseUrl}/api/search/metadata`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', ...getImmichHeaders() },
+                  body: JSON.stringify({ tagIds: [tag.id], size: 1000, withExif: true }),
+                });
+                if (tSearchRes.ok) {
+                  const tData: any = await tSearchRes.json();
+                  const tAssets = extractImmichAssetList(tData);
+                  for (const a of tAssets) {
+                    if (a && a.id) tagVenueMap.set(a.id, tag.name);
+                  }
+                }
+              }
+            }
+          }
+        } catch (_) {}
 
         // Method 1: Search metadata endpoint
         try {
@@ -373,7 +412,7 @@ async function syncImmichLibrary(): Promise<number> {
               ...getImmichHeaders(),
             },
             body: JSON.stringify({
-              take: 1000,
+              size: 1000,
               order: 'desc',
               withExif: true,
             }),
@@ -381,11 +420,7 @@ async function syncImmichLibrary(): Promise<number> {
 
           if (searchRes.ok) {
             const data: any = await searchRes.json();
-            if (data.assets?.items && Array.isArray(data.assets.items)) {
-              rawAssets = data.assets.items;
-            } else if (Array.isArray(data)) {
-              rawAssets = data;
-            }
+            rawAssets = extractImmichAssetList(data);
           }
         } catch (_) {}
 
@@ -397,9 +432,7 @@ async function syncImmichLibrary(): Promise<number> {
             });
             if (assetRes.ok) {
               const data: any = await assetRes.json();
-              if (Array.isArray(data)) {
-                rawAssets = data;
-              }
+              rawAssets = extractImmichAssetList(data);
             }
           } catch (_) {}
         }
@@ -412,9 +445,7 @@ async function syncImmichLibrary(): Promise<number> {
             });
             if (assetsRes.ok) {
               const data: any = await assetsRes.json();
-              if (Array.isArray(data)) {
-                rawAssets = data;
-              }
+              rawAssets = extractImmichAssetList(data);
             }
           } catch (_) {}
         }
@@ -440,7 +471,7 @@ async function syncImmichLibrary(): Promise<number> {
       for (const item of rawAssets) {
         if (!item || !item.id) continue;
 
-        // Parse venue, gigId, and tags from description, tags array, people, albums, and folder paths
+        // Parse venue, gigId, and tags
         const desc = (item.exifInfo?.description || item.description || '') as string;
         const tags: string[] = [];
 
@@ -487,33 +518,25 @@ async function syncImmichLibrary(): Promise<number> {
           }
         }
 
-        // 4. Folder name / Parent Directory (Google Drive folder structure e.g. "South Street Alehouse")
+        // 4. Folder token only (do NOT use as venue label or broad word match)
         const origPath = (item.originalPath || item.path || '') as string;
         if (origPath) {
           const parts = origPath.split(/[/\\]/).filter(Boolean);
           if (parts.length > 1) {
             const parentDir = parts[parts.length - 2].trim().toLowerCase();
             if (parentDir.length > 2 && !['photos', 'images', 'uploads', 'drive', 'google drive'].includes(parentDir)) {
-              tags.push(parentDir);
               tags.push(`#folder:${parentDir}`);
             }
           }
         }
 
-        // 5. EXIF Location & City/State
-        if (item.exifInfo) {
-          if (item.exifInfo.city) tags.push(item.exifInfo.city.trim().toLowerCase());
-          if (item.exifInfo.state) tags.push(item.exifInfo.state.trim().toLowerCase());
-          if (item.exifInfo.country) tags.push(item.exifInfo.country.trim().toLowerCase());
-        }
-
-        // 6. Extract hashtag tokens from description
+        // 5. Extract hashtag tokens from description
         const hashtagMatches = desc.match(/#\w+(:[\w-]+)?/g) || [];
         for (const m of hashtagMatches) {
           if (!tags.includes(m.toLowerCase())) tags.push(m.toLowerCase());
         }
 
-        // 7. Immich Smart Info (CLIP AI visual detection e.g. "drum", "guitar", "stage", "crowd")
+        // 6. Immich Smart Info (CLIP AI visual detection)
         if (item.smartInfo) {
           if (Array.isArray(item.smartInfo.tags)) {
             for (const st of item.smartInfo.tags) {
@@ -542,13 +565,22 @@ async function syncImmichLibrary(): Promise<number> {
           gigId = gigTag.replace('#gig:', '');
         }
 
-        // Extract venue
-        let venue: string | null = null;
-        const venueTag = tags.find((t) => t.startsWith('#venue:'));
-        if (venueTag) {
-          venue = venueTag.replace('#venue:', '').replace(/_/g, ' ');
-        } else if (item.exifInfo?.city) {
-          venue = item.exifInfo.city;
+        // Extract venue strictly from Immich tags (NEVER from Google Drive parent folders)
+        let venue: string | null = tagVenueMap.get(item.id) || null;
+        if (!venue && Array.isArray(item.tags)) {
+          for (const t of item.tags) {
+            const tName = typeof t === 'string' ? t.trim() : (t.name || t.value || '').trim();
+            if (tName && !tName.startsWith('#gig:') && !tName.startsWith('#by:') && !tName.startsWith('#person:')) {
+              venue = tName.startsWith('#venue:') ? tName.substring(7).replace(/_/g, ' ') : tName;
+              break;
+            }
+          }
+        }
+        if (!venue) {
+          const venueTag = tags.find((t) => t.startsWith('#venue:'));
+          if (venueTag) {
+            venue = venueTag.replace('#venue:', '').replace(/_/g, ' ');
+          }
         }
 
         // Extract uploader
@@ -1132,7 +1164,7 @@ app.get('/api/photos/feed', authMiddleware, async (req: Request, res: Response) 
     const q = search.toLowerCase().trim();
     const qWords = q.split(/\s+/).filter(Boolean);
 
-    // 1. Text match across venue, originalName, fileName, uploader, and extracted tags/people/folders
+    // 1. Text match across venue, originalName, fileName, and tags
     let filteredList = list.filter((p) => {
       const searchTarget = [
         p.venue || '',
@@ -1144,47 +1176,113 @@ app.get('/api/photos/feed', authMiddleware, async (req: Request, res: Response) 
         .join(' ')
         .toLowerCase();
 
-      // Check full phrase match or all query words matching
       if (searchTarget.includes(q)) return true;
       if (qWords.length > 1 && qWords.every((w) => searchTarget.includes(w))) return true;
+      if (Array.isArray(p.tags) && p.tags.some((t) => t.toLowerCase().replace(/^#/, '') === q || t.toLowerCase().replace(/^#/, '').includes(q))) return true;
       return false;
     });
 
-    // 2. Also query Immich's Smart Search (CLIP Machine Learning AI for visual items like "drums", "guitar", "crowd", "stage")
+    // 2. Also query Immich's Smart Search (CLIP), People Search (Facial Recognition), and Tag Search
     if (immichConfig.apiKey) {
+      const cleanImmich = immichConfig.immichUrl.replace(/\/+$/, '');
+      const existingIds = new Set(filteredList.map((p) => p.id));
+
+      const addMatchedAsset = (item: any) => {
+        if (!item || !item.id) return;
+        const immichId = `immich_${item.id}`;
+        if (!existingIds.has(immichId)) {
+          const cached = combinedMap.get(immichId);
+          if (cached) {
+            filteredList.push(cached);
+            existingIds.add(immichId);
+          } else {
+            const newPhoto: BandPhoto = {
+              id: immichId,
+              immichAssetId: item.id,
+              fileName: item.originalFileName || `asset_${item.id}.jpg`,
+              originalName: item.originalFileName || `photo_${item.id.substring(0, 8)}`,
+              fileSize: (item.exifInfo?.fileSizeInByte as number) || 0,
+              mimeType: item.type === 'VIDEO' ? 'video/mp4' : 'image/jpeg',
+              type: item.type === 'VIDEO' ? 'VIDEO' : 'IMAGE',
+              duration: item.duration,
+              uploadedBy: 'Immich',
+              uploadedAt: item.fileCreatedAt || item.createdAt || new Date().toISOString(),
+              tags: [search, q],
+              gigId: null,
+              venue: null,
+              thumbnailUrl: `${cleanImmich}/api/assets/${item.id}/thumbnail?size=thumbnail`,
+              previewUrl: `${cleanImmich}/api/assets/${item.id}/thumbnail?size=preview`,
+              downloadUrl: `${cleanImmich}/api/assets/${item.id}/original`,
+              serverUpdatedAt: new Date().toISOString(),
+            };
+            filteredList.push(newPhoto);
+            existingIds.add(immichId);
+          }
+        }
+      };
+
+      // A. Smart Search (CLIP)
       try {
-        const smartUrl = `${immichConfig.immichUrl.replace(/\/+$/, '')}/api/search/smart`;
+        const smartUrl = `${cleanImmich}/api/search/smart`;
         const smartRes = await fetch(smartUrl, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...getImmichHeaders(),
-          },
-          body: JSON.stringify({
-            query: search,
-            size: 100,
-          }),
+          headers: { 'Content-Type': 'application/json', ...getImmichHeaders() },
+          body: JSON.stringify({ query: search, size: 500, withExif: true }),
         });
-
         if (smartRes.ok) {
           const smartData: any = await smartRes.json();
-          const smartItems = Array.isArray(smartData) ? smartData : (smartData.assets?.items || []);
-          const existingIds = new Set(filteredList.map((p) => p.id));
-
-          for (const item of smartItems) {
-            const immichId = `immich_${item.id}`;
-            if (!existingIds.has(immichId)) {
-              const cached = combinedMap.get(immichId);
-              if (cached) {
-                filteredList.push(cached);
-                existingIds.add(immichId);
-              }
-            }
-          }
+          const smartItems = extractImmichAssetList(smartData);
+          for (const item of smartItems) addMatchedAsset(item);
         }
       } catch (err) {
         console.warn('[Moondyne Sync Server] Immich smart search error:', err);
       }
+
+      // B. People Search (Facial Recognition)
+      try {
+        const peopleRes = await fetch(`${cleanImmich}/api/people?withHidden=true`, { headers: getImmichHeaders() });
+        if (peopleRes.ok) {
+          const pData: any = await peopleRes.json();
+          const pList = Array.isArray(pData) ? pData : (pData.people || []);
+          for (const p of pList) {
+            if (p && p.id && p.name && (p.name.toLowerCase().includes(q) || q.includes(p.name.toLowerCase()))) {
+              const pSearchRes = await fetch(`${cleanImmich}/api/search/metadata`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...getImmichHeaders() },
+                body: JSON.stringify({ personIds: [p.id], size: 1000, withExif: true }),
+              });
+              if (pSearchRes.ok) {
+                const psData: any = await pSearchRes.json();
+                const pItems = extractImmichAssetList(psData);
+                for (const item of pItems) addMatchedAsset(item);
+              }
+            }
+          }
+        }
+      } catch (_) {}
+
+      // C. Tag Search (Venues)
+      try {
+        const tagsRes = await fetch(`${cleanImmich}/api/tags`, { headers: getImmichHeaders() });
+        if (tagsRes.ok) {
+          const tData: any = await tagsRes.json();
+          const tList = Array.isArray(tData) ? tData : (tData.tags || []);
+          for (const t of tList) {
+            if (t && t.id && t.name && (t.name.toLowerCase().includes(q) || q.includes(t.name.toLowerCase()))) {
+              const tSearchRes = await fetch(`${cleanImmich}/api/search/metadata`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...getImmichHeaders() },
+                body: JSON.stringify({ tagIds: [t.id], size: 1000, withExif: true }),
+              });
+              if (tSearchRes.ok) {
+                const tsData: any = await tSearchRes.json();
+                const tItems = extractImmichAssetList(tsData);
+                for (const item of tItems) addMatchedAsset(item);
+              }
+            }
+          }
+        }
+      } catch (_) {}
     }
 
     list = filteredList;

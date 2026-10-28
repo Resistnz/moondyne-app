@@ -145,7 +145,95 @@ class PhotoRepository {
   final GoogleDrivePhotoService? googleDriveService;
   final void Function()? onDataChanged;
 
+  // In-memory cache for Immich tags and asset-tag associations
+  final Map<String, String> _assetIdToImmichTag = {};
+  List<Map<String, dynamic>> _immichTagsList = [];
+  DateTime? _lastTagSyncTime;
+
   PhotoRepository(this._db, this._storage, {this.googleDriveService, this.onDataChanged});
+
+  /// Unified extractor for Immich search responses across v1.x and v2.x (SearchAssetResponseDto)
+  static List<dynamic> extractImmichAssetList(dynamic data) {
+    if (data == null) return [];
+    if (data is List) return data;
+    if (data is Map) {
+      if (data['items'] is List) return data['items'] as List;
+      if (data['assets'] is List) return data['assets'] as List;
+      if (data['assets'] is Map && data['assets']['items'] is List) {
+        return data['assets']['items'] as List;
+      }
+      if (data['results'] is List) return data['results'] as List;
+    }
+    return [];
+  }
+
+  /// Available venue tags configured in Immich
+  List<String> get availableVenueTags {
+    return _immichTagsList
+        .map((t) => t['name']?.toString().trim())
+        .whereType<String>()
+        .where((name) =>
+            name.isNotEmpty &&
+            !name.startsWith('#gig:') &&
+            !name.startsWith('#by:') &&
+            !name.startsWith('#person:'))
+        .toSet()
+        .toList();
+  }
+
+  /// Indexes Immich venue tags and maps each asset ID to its assigned Immich location tag
+  Future<void> _ensureImmichTagsIndexed(
+    String cleanBaseUrl,
+    Map<String, String> immichHeaders,
+  ) async {
+    if (_lastTagSyncTime != null &&
+        DateTime.now().difference(_lastTagSyncTime!).inMinutes < 5 &&
+        _immichTagsList.isNotEmpty) {
+      return;
+    }
+    try {
+      final tagsUri = Uri.parse('$cleanBaseUrl/api/tags');
+      final tagsRes = await http.get(tagsUri, headers: immichHeaders).timeout(const Duration(seconds: 8));
+      if (tagsRes.statusCode == 200) {
+        final data = jsonDecode(tagsRes.body);
+        final list = (data is List) ? data : (data is Map && data['tags'] is List ? data['tags'] as List : []);
+        _immichTagsList = list.whereType<Map<String, dynamic>>().toList();
+        _lastTagSyncTime = DateTime.now();
+
+        // Index assets for each tag so every tagged photo gets its venue tag
+        for (final tag in _immichTagsList) {
+          final tagId = tag['id']?.toString();
+          final tagName = tag['name']?.toString().trim();
+          if (tagId != null && tagId.isNotEmpty && tagName != null && tagName.isNotEmpty) {
+            try {
+              final tagSearchRes = await http.post(
+                Uri.parse('$cleanBaseUrl/api/search/metadata'),
+                headers: immichHeaders,
+                body: jsonEncode({
+                  'tagIds': [tagId],
+                  'size': 1000,
+                  'withExif': true,
+                }),
+              ).timeout(const Duration(seconds: 8));
+
+              if (tagSearchRes.statusCode == 200) {
+                final tagData = jsonDecode(tagSearchRes.body);
+                final tagAssets = extractImmichAssetList(tagData);
+                for (final a in tagAssets) {
+                  if (a is Map) {
+                    final aId = a['id']?.toString() ?? '';
+                    if (aId.isNotEmpty) {
+                      _assetIdToImmichTag[aId] = tagName;
+                    }
+                  }
+                }
+              }
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+  }
 
   // Backward compatibility streams for local SQLite table
   Stream<List<GigPhoto>> watchAllPhotos() {
@@ -181,6 +269,8 @@ class PhotoRepository {
     String? type,
   }) async {
     final Map<String, PhotoFeedItem> mergedMap = {};
+    final explicitSearchMatchIds = <String>{};
+    final isSearching = search != null && search.trim().isNotEmpty;
 
     // 1. Try companion sync server feed (proxies Immich with facial recognition, albums, and tags)
     try {
@@ -222,12 +312,12 @@ class PhotoRepository {
         for (final j in rawList) {
           final item = PhotoFeedItem.fromJson(j as Map<String, dynamic>);
           mergedMap[item.id] = item;
+          if (isSearching) {
+            explicitSearchMatchIds.add(item.id);
+          }
         }
       }
     } catch (_) {}
-
-    // 2. Direct Immich connection if user configured Immich credentials
-    final explicitSearchMatchIds = <String>{};
 
     // 2. Direct Immich connection if user configured Immich credentials
     final immichToken = await _storage.getImmichToken();
@@ -244,12 +334,15 @@ class PhotoRepository {
           'Accept': 'application/json',
         };
 
+        // Ensure Immich venue tags and asset mappings are indexed
+        await _ensureImmichTagsIndexed(cleanBaseUrl, immichHeaders);
+
         // A. If searching, actively query Immich's dedicated search engines in parallel
-        if (search != null && search.trim().isNotEmpty) {
+        if (isSearching) {
           final qTrimmed = search.trim();
           final qLower = qTrimmed.toLowerCase();
 
-          // 1. Immich Smart Search (CLIP Machine Learning AI for visual items like "drums", "drum", "guitar", "stage", "crowd")
+          // 1. Immich Smart Search (CLIP Machine Learning AI for visual items e.g. "drums", "drum", "guitar", "stage", "crowd")
           try {
             final smartUri = Uri.parse('$cleanBaseUrl/api/search/smart');
             final smartRes = await http.post(
@@ -264,21 +357,47 @@ class PhotoRepository {
 
             if (smartRes.statusCode == 200) {
               final smartData = jsonDecode(smartRes.body);
-              List<dynamic> smartItems = [];
-              if (smartData is Map && smartData['assets'] is Map && smartData['assets']['items'] is List) {
-                smartItems = smartData['assets']['items'] as List<dynamic>;
-              } else if (smartData is List) {
-                smartItems = smartData;
+              List<dynamic> smartItems = extractImmichAssetList(smartData);
+
+              // If few or no results, check alternate singular/plural form
+              if (smartItems.isEmpty) {
+                String? altQuery;
+                if (qTrimmed.length > 3 && qTrimmed.endsWith('s')) {
+                  altQuery = qTrimmed.substring(0, qTrimmed.length - 1);
+                } else if (!qTrimmed.endsWith('s')) {
+                  altQuery = '${qTrimmed}s';
+                }
+                if (altQuery != null) {
+                  try {
+                    final altRes = await http.post(
+                      smartUri,
+                      headers: immichHeaders,
+                      body: jsonEncode({
+                        'query': altQuery,
+                        'size': 500,
+                        'withExif': true,
+                      }),
+                    ).timeout(const Duration(seconds: 8));
+                    if (altRes.statusCode == 200) {
+                      final altData = jsonDecode(altRes.body);
+                      smartItems = extractImmichAssetList(altData);
+                    }
+                  } catch (_) {}
+                }
               }
+
               for (final item in smartItems) {
                 if (item is Map<String, dynamic>) {
                   final id = item['id'] as String? ?? '';
                   if (id.isNotEmpty) {
                     explicitSearchMatchIds.add(id);
+                    final cleanId = id.startsWith('immich_') ? id.replaceFirst('immich_', '') : id;
+                    final knownVenue = _assetIdToImmichTag[cleanId] ?? _assetIdToImmichTag[id];
                     mergedMap[id] = _mapImmichAssetToFeedItem(
                       item,
                       cleanBaseUrl,
                       immichEmail,
+                      knownVenue: knownVenue,
                       extraTags: [qTrimmed, qLower, 'smart:$qLower'],
                     );
                   }
@@ -287,17 +406,13 @@ class PhotoRepository {
             }
           } catch (_) {}
 
-          // 2. Immich People Search (resolve recognized face names e.g. "Taya", "Toby", "Zeke", "Rhys" to personIds)
+          // 2. Immich People Search (resolve recognized face names e.g. "Taya", "Toby", "Zeke", "Rhys", "Ewen" to personIds)
           try {
             http.Response? peopleRes;
             try {
               peopleRes = await http.get(
                 Uri.parse('$cleanBaseUrl/api/people?withHidden=true'),
-                headers: {
-                  'x-api-key': immichToken,
-                  'Authorization': 'Bearer $immichToken',
-                  'Accept': 'application/json',
-                },
+                headers: immichHeaders,
               ).timeout(const Duration(seconds: 6));
             } catch (_) {}
 
@@ -305,11 +420,7 @@ class PhotoRepository {
               try {
                 peopleRes = await http.get(
                   Uri.parse('$cleanBaseUrl/api/people'),
-                  headers: {
-                    'x-api-key': immichToken,
-                    'Authorization': 'Bearer $immichToken',
-                    'Accept': 'application/json',
-                  },
+                  headers: immichHeaders,
                 ).timeout(const Duration(seconds: 6));
               } catch (_) {}
             }
@@ -343,21 +454,19 @@ class PhotoRepository {
 
                       if (pSearchRes.statusCode == 200) {
                         final psData = jsonDecode(pSearchRes.body);
-                        List<dynamic> pItems = [];
-                        if (psData is Map && psData['assets'] is Map && psData['assets']['items'] is List) {
-                          pItems = psData['assets']['items'] as List<dynamic>;
-                        } else if (psData is List) {
-                          pItems = psData;
-                        }
+                        final pItems = extractImmichAssetList(psData);
                         for (final item in pItems) {
                           if (item is Map<String, dynamic>) {
                             final id = item['id'] as String? ?? '';
                             if (id.isNotEmpty) {
                               explicitSearchMatchIds.add(id);
+                              final cleanId = id.startsWith('immich_') ? id.replaceFirst('immich_', '') : id;
+                              final knownVenue = _assetIdToImmichTag[cleanId] ?? _assetIdToImmichTag[id];
                               mergedMap[id] = _mapImmichAssetToFeedItem(
                                 item,
                                 cleanBaseUrl,
                                 immichEmail,
+                                knownVenue: knownVenue,
                                 extraTags: [pName, pNameLower, '#$pNameLower', '#person:$pNameLower'],
                               );
                             }
@@ -371,71 +480,51 @@ class PhotoRepository {
             }
           } catch (_) {}
 
-          // 3. Immich Tags Search (resolve tag name e.g. "South Street", "drums", "indi" to tagIds)
+          // 3. Immich Tags Search (resolve tag name e.g. "South Street", "Settlers Tavern" to tagIds)
           try {
-            final tagsUri = Uri.parse('$cleanBaseUrl/api/tags');
-            final tagsRes = await http.get(
-              tagsUri,
-              headers: {
-                'x-api-key': immichToken,
-                'Authorization': 'Bearer $immichToken',
-                'Accept': 'application/json',
-              },
-            ).timeout(const Duration(seconds: 6));
+            for (final t in _immichTagsList) {
+              final tName = t['name']?.toString().trim() ?? '';
+              final tId = t['id']?.toString() ?? '';
+              final tNameLower = tName.toLowerCase();
+              if (tNameLower.isNotEmpty && (tNameLower.contains(qLower) || qLower.contains(tNameLower))) {
+                try {
+                  final tagSearchUri = Uri.parse('$cleanBaseUrl/api/search/metadata');
+                  final tagSearchRes = await http.post(
+                    tagSearchUri,
+                    headers: immichHeaders,
+                    body: jsonEncode({
+                      'tagIds': [tId],
+                      'size': 1000,
+                      'withExif': true,
+                    }),
+                  ).timeout(const Duration(seconds: 8));
 
-            if (tagsRes.statusCode == 200) {
-              final tagsData = jsonDecode(tagsRes.body);
-              if (tagsData is List) {
-                for (final t in tagsData) {
-                  if (t is Map && t['name'] != null && t['id'] != null) {
-                    final tName = t['name'].toString().trim();
-                    final tNameLower = tName.toLowerCase();
-                    if (tNameLower.contains(qLower) || qLower.contains(tNameLower)) {
-                      final tagId = t['id'].toString();
-                      try {
-                        final tagSearchUri = Uri.parse('$cleanBaseUrl/api/search/metadata');
-                        final tagSearchRes = await http.post(
-                          tagSearchUri,
-                          headers: immichHeaders,
-                          body: jsonEncode({
-                            'tagIds': [tagId],
-                            'size': 1000,
-                            'withExif': true,
-                          }),
-                        ).timeout(const Duration(seconds: 8));
-
-                        if (tagSearchRes.statusCode == 200) {
-                          final tsData = jsonDecode(tagSearchRes.body);
-                          List<dynamic> tagItems = [];
-                          if (tsData is Map && tsData['assets'] is Map && tsData['assets']['items'] is List) {
-                            tagItems = tsData['assets']['items'] as List<dynamic>;
-                          } else if (tsData is List) {
-                            tagItems = tsData;
-                          }
-                          for (final item in tagItems) {
-                            if (item is Map<String, dynamic>) {
-                              final id = item['id'] as String? ?? '';
-                              if (id.isNotEmpty) {
-                                explicitSearchMatchIds.add(id);
-                                mergedMap[id] = _mapImmichAssetToFeedItem(
-                                  item,
-                                  cleanBaseUrl,
-                                  immichEmail,
-                                  extraTags: [tName, tNameLower, '#$tNameLower'],
-                                );
-                              }
-                            }
-                          }
+                  if (tagSearchRes.statusCode == 200) {
+                    final tsData = jsonDecode(tagSearchRes.body);
+                    final tagItems = extractImmichAssetList(tsData);
+                    for (final item in tagItems) {
+                      if (item is Map<String, dynamic>) {
+                        final id = item['id'] as String? ?? '';
+                        if (id.isNotEmpty) {
+                          explicitSearchMatchIds.add(id);
+                          _assetIdToImmichTag[id] = tName;
+                          mergedMap[id] = _mapImmichAssetToFeedItem(
+                            item,
+                            cleanBaseUrl,
+                            immichEmail,
+                            knownVenue: tName,
+                            extraTags: [tName, tNameLower, '#$tNameLower'],
+                          );
                         }
-                      } catch (_) {}
+                      }
                     }
                   }
-                }
+                } catch (_) {}
               }
             }
           } catch (_) {}
 
-          // 4. Immich Text & Metadata Search (originalFileName, description, city)
+          // 4. Immich Text & Metadata Search (originalFileName)
           try {
             final metaSearchRes = await http.post(
               Uri.parse('$cleanBaseUrl/api/search/metadata'),
@@ -449,21 +538,19 @@ class PhotoRepository {
 
             if (metaSearchRes.statusCode == 200) {
               final mData = jsonDecode(metaSearchRes.body);
-              List<dynamic> mItems = [];
-              if (mData is Map && mData['assets'] is Map && mData['assets']['items'] is List) {
-                mItems = mData['assets']['items'] as List<dynamic>;
-              } else if (mData is List) {
-                mItems = mData;
-              }
+              final mItems = extractImmichAssetList(mData);
               for (final item in mItems) {
                 if (item is Map<String, dynamic>) {
                   final id = item['id'] as String? ?? '';
                   if (id.isNotEmpty) {
                     explicitSearchMatchIds.add(id);
+                    final cleanId = id.startsWith('immich_') ? id.replaceFirst('immich_', '') : id;
+                    final knownVenue = _assetIdToImmichTag[cleanId] ?? _assetIdToImmichTag[id];
                     mergedMap[id] = _mapImmichAssetToFeedItem(
                       item,
                       cleanBaseUrl,
                       immichEmail,
+                      knownVenue: knownVenue,
                       extraTags: [qTrimmed, qLower],
                     );
                   }
@@ -473,8 +560,8 @@ class PhotoRepository {
           } catch (_) {}
         }
 
-        // B. Fetch general library photos with complete pagination loop (loads ALL photos)
-        if (mergedMap.isEmpty) {
+        // B. Fetch general library photos with complete pagination loop ONLY when not searching
+        if (!isSearching && mergedMap.isEmpty) {
           final searchUri = Uri.parse('$cleanBaseUrl/api/search/metadata');
           int pageNum = 1;
           bool hasMore = true;
@@ -495,18 +582,20 @@ class PhotoRepository {
 
               if (res.statusCode == 200) {
                 final data = jsonDecode(res.body);
-                List<dynamic> itemsJson = [];
-                if (data is Map && data['assets'] is Map && data['assets']['items'] is List) {
-                  itemsJson = data['assets']['items'] as List<dynamic>;
-                } else if (data is List) {
-                  itemsJson = data;
-                }
+                final itemsJson = extractImmichAssetList(data);
 
                 for (final item in itemsJson) {
                   if (item is Map<String, dynamic>) {
                     final id = item['id'] as String? ?? '';
                     if (id.isNotEmpty) {
-                      mergedMap[id] = _mapImmichAssetToFeedItem(item, cleanBaseUrl, immichEmail);
+                      final cleanId = id.startsWith('immich_') ? id.replaceFirst('immich_', '') : id;
+                      final knownVenue = _assetIdToImmichTag[cleanId] ?? _assetIdToImmichTag[id];
+                      mergedMap[id] = _mapImmichAssetToFeedItem(
+                        item,
+                        cleanBaseUrl,
+                        immichEmail,
+                        knownVenue: knownVenue,
+                      );
                     }
                   }
                 }
@@ -528,7 +617,7 @@ class PhotoRepository {
     }
 
     // 3. Google Drive fallback if Immich returned no photos or is unreachable
-    if (mergedMap.isEmpty && googleDriveService != null) {
+    if (!isSearching && mergedMap.isEmpty && googleDriveService != null) {
       try {
         final driveItems = await googleDriveService!.fetchDrivePhotos(maxResults: 1000);
         for (final item in driveItems) {
@@ -594,10 +683,10 @@ class PhotoRepository {
         // 2. All query words match anywhere in the corpus
         if (words.length > 1 && words.every((w) => corpus.contains(w))) return true;
 
-        // 3. Tag partial match
+        // 3. Tag exact or prefix match (Tag contains query, NEVER arbitrary small tag inside query!)
         if (p.tags.any((t) {
           final tClean = t.toLowerCase().replaceAll(RegExp(r'^#'), '');
-          return tClean.contains(q) || q.contains(tClean);
+          return tClean == q || tClean.contains(q);
         })) {
           return true;
         }
@@ -606,8 +695,22 @@ class PhotoRepository {
       }).toList();
     }
 
-    // Sort descending by date
-    list.sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
+    // Preserve CLIP similarity relevance ranking for direct AI/People matches, sort by date for general
+    if (isSearching && explicitSearchMatchIds.isNotEmpty) {
+      final matchOrderMap = <String, int>{};
+      int rank = 0;
+      for (final id in explicitSearchMatchIds) {
+        matchOrderMap[id] = rank++;
+      }
+      list.sort((a, b) {
+        final rankA = matchOrderMap[a.id] ?? 99999;
+        final rankB = matchOrderMap[b.id] ?? 99999;
+        if (rankA != rankB) return rankA.compareTo(rankB);
+        return b.uploadedAt.compareTo(a.uploadedAt);
+      });
+    } else {
+      list.sort((a, b) => b.uploadedAt.compareTo(a.uploadedAt));
+    }
 
     final total = list.length;
     final totalPages = (total / limit).ceil().clamp(1, 9999);
@@ -634,6 +737,7 @@ class PhotoRepository {
     Map<String, dynamic> m,
     String immichUrl,
     String? immichEmail, {
+    String? knownVenue,
     List<String>? extraTags,
   }) {
     final id = m['id'] as String? ?? '';
@@ -646,7 +750,11 @@ class PhotoRepository {
         DateTime.now();
     final duration = m['duration'] as String?;
 
-    final meta = extractImmichMetadata(m, defaultUploader: immichEmail ?? 'Immich Vault');
+    final meta = extractImmichMetadata(
+      m,
+      defaultUploader: immichEmail ?? 'Immich Vault',
+      knownVenue: knownVenue,
+    );
     final tags = (meta['tags'] as List<String>?) ?? [];
     if (extraTags != null && extraTags.isNotEmpty) {
       for (final et in extraTags) {
@@ -686,32 +794,35 @@ class PhotoRepository {
   static Map<String, dynamic> extractImmichMetadata(
     Map<String, dynamic> m, {
     String? defaultUploader,
+    String? knownVenue,
   }) {
     final tags = <String>{};
-    String? venue;
+    String? venue = knownVenue;
     String? gigId;
     String uploader = defaultUploader ?? 'Band Member';
 
     // 1. Tags array (handles Tag objects, string[], and sidecar tags)
     if (m['tags'] is List) {
       for (final t in m['tags'] as List) {
+        String? tagText;
         if (t is String && t.trim().isNotEmpty) {
-          final cleaned = t.trim();
-          tags.add(cleaned);
-          tags.add(cleaned.toLowerCase());
-          if (!cleaned.startsWith('#')) tags.add('#$cleaned');
-          for (final part in cleaned.split(RegExp(r'\s+')).where((p) => p.length > 1)) {
-            tags.add(part.toLowerCase());
-          }
+          tagText = t.trim();
         } else if (t is Map) {
-          final name = (t['name'] ?? t['value'] ?? t['tag'])?.toString().trim();
-          if (name != null && name.isNotEmpty) {
-            tags.add(name);
-            tags.add(name.toLowerCase());
-            if (!name.startsWith('#')) tags.add('#$name');
-            for (final part in name.split(RegExp(r'\s+')).where((p) => p.length > 1)) {
-              tags.add(part.toLowerCase());
-            }
+          tagText = (t['name'] ?? t['value'] ?? t['tag'])?.toString().trim();
+        }
+        if (tagText != null && tagText.isNotEmpty) {
+          tags.add(tagText);
+          tags.add(tagText.toLowerCase());
+          if (!tagText.startsWith('#')) tags.add('#$tagText');
+          if (tagText.startsWith('#venue:')) {
+            venue ??= tagText.substring(7).trim().replaceAll('_', ' ');
+          } else if (!tagText.startsWith('#gig:') &&
+              !tagText.startsWith('#by:') &&
+              !tagText.startsWith('#person:') &&
+              !tagText.startsWith('#smart:') &&
+              !tagText.startsWith('#folder:')) {
+            // Immich assigned tags are the venue tags!
+            venue ??= tagText;
           }
         }
       }
@@ -751,7 +862,7 @@ class PhotoRepository {
       }
     }
 
-    // 4. Albums / Collections (e.g. "South Street Alehouse", "Indi Bar")
+    // 4. Albums / Collections
     if (m['albums'] is List) {
       for (final a in m['albums'] as List) {
         if (a is Map) {
@@ -760,18 +871,16 @@ class PhotoRepository {
             tags.add(aName);
             tags.add(aName.toLowerCase());
             tags.add('#album:${aName.toLowerCase()}');
-            venue ??= aName;
           }
         }
       }
     }
 
-    // 5. Parent Folder Path (Google Drive folder structure e.g. "South Street Alehouse", "Indi Bar")
+    // 5. Parent Folder Path - do NOT use Google Drive parent folder as venue label
     final origPath = (m['originalPath'] ?? m['path'])?.toString();
     if (origPath != null && origPath.isNotEmpty) {
       final parts = origPath.split(RegExp(r'[/\\]')).where((s) => s.trim().isNotEmpty).toList();
       if (parts.length > 1) {
-        // Detect date folder patterns e.g. "2024-05-12" or "20240512" and walk up to venue folder
         String candidateDir = parts[parts.length - 2].trim();
         final isDateFolder = RegExp(r'^\d{4}[-_/.]\d{2}[-_/.]\d{2}').hasMatch(candidateDir) ||
             RegExp(r'^\d{8}$').hasMatch(candidateDir);
@@ -782,36 +891,15 @@ class PhotoRepository {
         final parentDirLower = candidateDir.toLowerCase();
         if (candidateDir.length > 2 &&
             !['photos', 'images', 'uploads', 'drive', 'google drive', 'dcim', 'camera'].contains(parentDirLower)) {
-          tags.add(candidateDir);
-          tags.add(parentDirLower);
           tags.add('#folder:$parentDirLower');
-          for (final word in parentDirLower.split(RegExp(r'\s+')).where((w) => w.length > 1)) {
-            tags.add(word);
-          }
-          venue ??= candidateDir;
         }
       }
     }
 
-    // 6. EXIF Metadata (City, State, Country, Description / Sidecar XMP)
+    // 6. EXIF Metadata (Description hashtags)
     if (m['exifInfo'] is Map) {
       final exif = m['exifInfo'] as Map<String, dynamic>;
-      final city = exif['city']?.toString().trim();
-      final state = exif['state']?.toString().trim();
-      final country = exif['country']?.toString().trim();
       final desc = (exif['description'] ?? m['description'])?.toString().trim() ?? '';
-
-      if (city != null && city.isNotEmpty) {
-        tags.add(city);
-        tags.add(city.toLowerCase());
-        venue ??= city;
-      }
-      if (state != null && state.isNotEmpty) {
-        tags.add(state.toLowerCase());
-      }
-      if (country != null && country.isNotEmpty) {
-        tags.add(country.toLowerCase());
-      }
 
       if (desc.isNotEmpty) {
         final matches = RegExp(r'#[\w-]+').allMatches(desc);
@@ -819,10 +907,6 @@ class PhotoRepository {
           final tagText = match.group(0)!;
           tags.add(tagText.toLowerCase());
           tags.add(tagText.substring(1).toLowerCase());
-        }
-        final descWords = desc.split(RegExp(r'\s+')).where((w) => w.length > 2);
-        for (final w in descWords) {
-          tags.add(w.toLowerCase().replaceAll(RegExp(r'[^\w-]'), ''));
         }
       }
     }
@@ -1220,15 +1304,20 @@ class PhotoRepository {
       final immichToken = await _storage.getImmichToken();
       final immichUrl = await _storage.getImmichUrl();
       if (immichToken != null && immichToken.isNotEmpty) {
+        final cleanBaseUrl = immichUrl.replaceAll(RegExp(r'/+$'), '');
+        final immichHeaders = {
+          'x-api-key': immichToken,
+          'Authorization': 'Bearer $immichToken',
+          'Content-Type': 'application/json',
+        };
+        _lastTagSyncTime = null;
+        await _ensureImmichTagsIndexed(cleanBaseUrl, immichHeaders);
+
         final res = await http.post(
-          Uri.parse('$immichUrl/api/search/metadata'),
-          headers: {
-            'x-api-key': immichToken,
-            'Authorization': 'Bearer $immichToken',
-            'Content-Type': 'application/json',
-          },
+          Uri.parse('$cleanBaseUrl/api/search/metadata'),
+          headers: immichHeaders,
           body: jsonEncode({
-            'take': 1000,
+            'size': 1000,
             'order': 'desc',
             'withExif': true,
           }),
@@ -1236,7 +1325,7 @@ class PhotoRepository {
 
         if (res.statusCode == 200) {
           final data = jsonDecode(res.body);
-          final items = (data['assets']?['items'] as List?) ?? (data is List ? data : []);
+          final items = extractImmichAssetList(data);
           return items.length;
         }
       }

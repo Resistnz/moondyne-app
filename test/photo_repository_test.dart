@@ -91,5 +91,69 @@ void main() {
       expect(queueItems.first.action, 'delete');
       expect(queueItems.first.entityTable, 'photos');
     });
+
+    test('extractImmichAssetList extracts items across all Immich response formats', () {
+      // 1. SearchAssetResponseDto format (Immich 2.x standard)
+      final v2Format = {
+        'count': 2,
+        'items': [
+          {'id': 'asset_1', 'originalFileName': 'drum_solo.jpg'},
+          {'id': 'asset_2', 'originalFileName': 'guitar_riff.jpg'},
+        ],
+      };
+      final v2Items = PhotoRepository.extractImmichAssetList(v2Format);
+      expect(v2Items.length, 2);
+      expect(v2Items.first['id'], 'asset_1');
+
+      // 2. Legacy nested assets.items format
+      final legacyFormat = {
+        'assets': {
+          'items': [
+            {'id': 'asset_3', 'originalFileName': 'crowd_shot.jpg'},
+          ],
+        },
+      };
+      final legacyItems = PhotoRepository.extractImmichAssetList(legacyFormat);
+      expect(legacyItems.length, 1);
+      expect(legacyItems.first['id'], 'asset_3');
+
+      // 3. Direct array format
+      final arrayFormat = [
+        {'id': 'asset_4', 'originalFileName': 'stage_wide.jpg'},
+      ];
+      final arrayItems = PhotoRepository.extractImmichAssetList(arrayFormat);
+      expect(arrayItems.length, 1);
+      expect(arrayItems.first['id'], 'asset_4');
+    });
+
+    test('extractImmichMetadata does NOT use Google Drive parent folder as venue and uses Immich tags', () {
+      // Photo with Google Drive parent folder and NO Immich tags -> venue MUST be null (blank)
+      final driveOnlyPhoto = {
+        'id': 'asset_drive_1',
+        'originalPath': '/Google Drive/Band Photos/Unorganized Gigs/2024-05-12/IMG_9999.jpg',
+        'originalFileName': 'IMG_9999.jpg',
+      };
+      final driveMeta = PhotoRepository.extractImmichMetadata(driveOnlyPhoto);
+      expect(driveMeta['venue'], null, reason: 'Google Drive parent folder must never be used as venue label');
+
+      // Photo with Immich venue tag assigned -> venue is the Immich tag
+      final taggedPhoto = {
+        'id': 'asset_tagged_1',
+        'originalPath': '/Google Drive/Random Folder/IMG_1234.jpg',
+        'tags': [
+          {'id': 'tag_settlers', 'name': 'Settlers Tavern'},
+        ],
+      };
+      final taggedMeta = PhotoRepository.extractImmichMetadata(taggedPhoto);
+      expect(taggedMeta['venue'], 'Settlers Tavern');
+
+      // Photo with knownVenue passed from repository index
+      final indexedPhoto = {
+        'id': 'asset_indexed_1',
+        'originalPath': '/Google Drive/Folder/IMG_5678.jpg',
+      };
+      final indexedMeta = PhotoRepository.extractImmichMetadata(indexedPhoto, knownVenue: 'The Bird');
+      expect(indexedMeta['venue'], 'The Bird');
+    });
   });
 }
