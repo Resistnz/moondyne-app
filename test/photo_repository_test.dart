@@ -155,5 +155,43 @@ void main() {
       final indexedMeta = PhotoRepository.extractImmichMetadata(indexedPhoto, knownVenue: 'The Bird');
       expect(indexedMeta['venue'], 'The Bird');
     });
+
+    test('extractImmichMetadata expands facial recognition aliases for Tobias/Toby and Ryan/Rhys', () {
+      final tobyPhoto = {
+        'id': 'asset_toby',
+        'people': [
+          {'id': 'p_tobias_id', 'name': 'Tobias'},
+        ],
+      };
+      final tobyMeta = PhotoRepository.extractImmichMetadata(tobyPhoto);
+      final tobyTags = tobyMeta['tags'] as List<String>;
+      expect(tobyTags.contains('tobias'), true);
+      expect(tobyTags.contains('toby'), true);
+      expect(tobyTags.contains('#person:toby'), true);
+      expect(tobyTags.contains('#person:tobias'), true);
+
+      final rhysPhoto = {
+        'id': 'asset_rhys',
+        'people': [
+          {'id': 'p_ryan_id', 'name': 'Ryan'},
+        ],
+      };
+      final rhysMeta = PhotoRepository.extractImmichMetadata(rhysPhoto);
+      final rhysTags = rhysMeta['tags'] as List<String>;
+      expect(rhysTags.contains('ryan'), true);
+      expect(rhysTags.contains('rhys'), true);
+      expect(rhysTags.contains('#person:rhys'), true);
+      expect(rhysTags.contains('#person:ryan'), true);
+    });
+
+    test('availableVenueTags includes hardcoded known venue tags', () {
+      final tags = photoRepo.availableVenueTags;
+      expect(tags.contains('The Bird'), true);
+      expect(tags.contains('Indi Bar'), true);
+      expect(tags.contains('Milk Bar'), true);
+      expect(tags.contains('South Street'), true);
+      expect(tags.contains('Sea Shepherd'), true);
+      expect(tags.contains('SWA Party'), true);
+    });
   });
 }

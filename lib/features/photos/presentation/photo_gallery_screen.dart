@@ -30,7 +30,6 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
   bool _hasImmichConnected = false;
   String? _userEmail;
   List<PhotoFeedItem> _photos = [];
-  List<String> _venueTags = [];
 
   Timer? _debounceTimer;
 
@@ -83,7 +82,6 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
           _totalCount = res.total;
           _hasImmichConnected = res.hasImmichConnected;
           _userEmail = res.userEmail;
-          _venueTags = repo.availableVenueTags;
           if (refresh || page == 1) {
             _photos = res.photos;
           } else {
@@ -353,7 +351,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                 child: TextField(
                   controller: _searchController,
                   decoration: InputDecoration(
-                    hintText: 'Search people, venues, gear (e.g. drums, toby)...',
+                    hintText: 'Search people, venues, gear (e.g. Toby, The Bird, drums)...',
                     prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
@@ -380,29 +378,14 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                 ),
               ),
 
-              // Quick Filters (Type & Instant Keywords)
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              // Quick Filters (Type: All, Photos, Videos)
+              Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Row(
                   children: [
                     _buildTypeChip(null, 'All'),
                     _buildTypeChip('IMAGE', 'Photos'),
                     _buildTypeChip('VIDEO', 'Videos'),
-                    const SizedBox(width: 8),
-                    Container(width: 1, height: 20, color: AppColors.border),
-                    const SizedBox(width: 8),
-                    _buildQuickSearchChip('Drums'),
-                    _buildQuickSearchChip('Guitar'),
-                    _buildQuickSearchChip('Stage'),
-                    _buildQuickSearchChip('Crowd'),
-                    // Dynamic Venue Location Tag Chips from Immich
-                    if (_venueTags.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Container(width: 1, height: 20, color: AppColors.border),
-                      const SizedBox(width: 8),
-                      ..._venueTags.take(6).map((venueName) => _buildQuickSearchChip(venueName)),
-                    ],
                   ],
                 ),
               ),
@@ -437,32 +420,6 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
         onSelected: (_) {
           setState(() => _typeFilter = type);
           _loadFeed(refresh: true);
-        },
-      ),
-    );
-  }
-
-  Widget _buildQuickSearchChip(String term) {
-    final isSelected = _searchQuery.toLowerCase() == term.toLowerCase();
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: FilterChip(
-        avatar: isSelected ? const Icon(Icons.check, size: 14, color: AppColors.primary) : null,
-        label: Text(term, style: const TextStyle(fontSize: 12)),
-        selected: isSelected,
-        selectedColor: AppColors.primary.withValues(alpha: 0.25),
-        backgroundColor: AppColors.surface,
-        side: BorderSide(
-          color: isSelected ? AppColors.primary : AppColors.border,
-        ),
-        onSelected: (_) {
-          if (isSelected) {
-            _searchController.clear();
-            _onSearchChanged('');
-          } else {
-            _searchController.text = term;
-            _onSearchChanged(term);
-          }
         },
       ),
     );
