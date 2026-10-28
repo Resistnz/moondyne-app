@@ -156,7 +156,7 @@ void main() {
       expect(indexedMeta['venue'], 'The Bird');
     });
 
-    test('extractImmichMetadata expands facial recognition aliases for Tobias/Toby and Ryan/Rhys', () {
+    test('extractImmichMetadata expands facial recognition alias for Tobias/Toby and keeps Ryan/Rhys distinct', () {
       final tobyPhoto = {
         'id': 'asset_toby',
         'people': [
@@ -170,18 +170,29 @@ void main() {
       expect(tobyTags.contains('#person:toby'), true);
       expect(tobyTags.contains('#person:tobias'), true);
 
-      final rhysPhoto = {
-        'id': 'asset_rhys',
+      final ryanPhoto = {
+        'id': 'asset_ryan',
         'people': [
           {'id': 'p_ryan_id', 'name': 'Ryan'},
         ],
       };
+      final ryanMeta = PhotoRepository.extractImmichMetadata(ryanPhoto);
+      final ryanTags = ryanMeta['tags'] as List<String>;
+      expect(ryanTags.contains('ryan'), true);
+      expect(ryanTags.contains('#person:ryan'), true);
+      expect(ryanTags.contains('rhys'), false, reason: 'Ryan and Rhys are distinct band members');
+
+      final rhysPhoto = {
+        'id': 'asset_rhys',
+        'people': [
+          {'id': 'p_rhys_id', 'name': 'Rhys'},
+        ],
+      };
       final rhysMeta = PhotoRepository.extractImmichMetadata(rhysPhoto);
       final rhysTags = rhysMeta['tags'] as List<String>;
-      expect(rhysTags.contains('ryan'), true);
       expect(rhysTags.contains('rhys'), true);
       expect(rhysTags.contains('#person:rhys'), true);
-      expect(rhysTags.contains('#person:ryan'), true);
+      expect(rhysTags.contains('ryan'), false, reason: 'Rhys and Ryan are distinct band members');
     });
 
     test('availableVenueTags includes hardcoded known venue tags', () {

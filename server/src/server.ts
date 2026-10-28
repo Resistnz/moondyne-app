@@ -506,8 +506,6 @@ async function syncImmichLibrary(): Promise<number> {
 
               if (pName === 'tobias' || pName === 'toby') {
                 tags.push('toby', 'tobias', '#toby', '#person:toby', '#tobias', '#person:tobias');
-              } else if (pName === 'ryan' || pName === 'rhys') {
-                tags.push('rhys', 'ryan', '#rhys', '#person:rhys', '#ryan', '#person:ryan');
               }
             }
           }
@@ -1176,8 +1174,8 @@ app.get('/api/photos/feed', authMiddleware, async (req: Request, res: Response) 
       tobias: ['tobias', 'toby'],
       taya: ['taya'],
       zeke: ['zeke'],
-      rhys: ['ryan', 'rhys'],
-      ryan: ['ryan', 'rhys'],
+      rhys: ['rhys'],
+      ryan: ['ryan'],
       ewen: ['ewen'],
     };
 

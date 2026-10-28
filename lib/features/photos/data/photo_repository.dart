@@ -151,8 +151,8 @@ class PhotoRepository {
     'tobias': ['tobias', 'toby'],
     'taya': ['taya'],
     'zeke': ['zeke'],
-    'rhys': ['ryan', 'rhys'],
-    'ryan': ['ryan', 'rhys'],
+    'rhys': ['rhys'],
+    'ryan': ['ryan'],
     'ewen': ['ewen'],
   };
 
