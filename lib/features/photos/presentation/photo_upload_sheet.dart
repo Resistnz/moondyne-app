@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 
 class PhotoUploadSheet extends ConsumerStatefulWidget {
   final String? preselectedGigId;
@@ -15,7 +17,7 @@ class PhotoUploadSheet extends ConsumerStatefulWidget {
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.lg)),
       ),
       builder: (_) => PhotoUploadSheet(preselectedGigId: preselectedGigId),
     );
@@ -143,264 +145,267 @@ class _PhotoUploadSheetState extends ConsumerState<PhotoUploadSheet> {
   Widget build(BuildContext context) {
     final gigsAsync = ref.watch(allGigsStreamProvider);
     final members = ['Toby', 'Zeke', 'Taya', 'Ewen', 'Rhys'];
+    final textTheme = Theme.of(context).textTheme;
 
     return Padding(
       padding: EdgeInsets.only(
-        left: 20,
-        right: 20,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+        left: AppSpacing.screen,
+        right: AppSpacing.screen,
+        top: AppSpacing.md,
+        bottom: MediaQuery.of(context).viewInsets.bottom + AppSpacing.xxl,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Drag handle
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(2),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Drag handle
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
 
-          // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Upload Stage Photos',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close, color: AppColors.textSecondary),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Pick Buttons (Gallery / Camera)
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.accent,
-                    side: const BorderSide(color: AppColors.border),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            // Header
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Upload Stage Photos',
+                    style: textTheme.titleLarge,
                   ),
-                  onPressed: _isUploading ? null : _pickFromGallery,
-                  icon: const Icon(Icons.photo_library_outlined, size: 20),
-                  label: const Text('Gallery'),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.secondary,
-                    side: const BorderSide(color: AppColors.border),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: _isUploading ? null : _pickFromCamera,
-                  icon: const Icon(Icons.camera_alt_outlined, size: 20),
-                  label: const Text('Camera'),
+                IconButton(
+                  icon: const Icon(Icons.close, size: 22),
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(context),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
 
-          // Selected Thumbnails Preview
-          if (_selectedFiles.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 72,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _selectedFiles.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  return Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          width: 72,
-                          height: 72,
-                          color: AppColors.surfaceLight,
-                          child: const Icon(Icons.image, color: AppColors.textSecondary),
-                        ),
-                      ),
-                      Positioned(
-                        top: 2,
-                        right: 2,
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _selectedFiles.removeAt(index);
-                            });
-                          },
+            // Pick Buttons (Gallery / Camera)
+            const SectionHeader('Add Photos'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.accent,
+                      side: const BorderSide(color: AppColors.border),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                    ),
+                    onPressed: _isUploading ? null : _pickFromGallery,
+                    icon: const Icon(Icons.photo_library_outlined, size: 20),
+                    label: const Text('Gallery'),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.secondary,
+                      side: const BorderSide(color: AppColors.border),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+                    ),
+                    onPressed: _isUploading ? null : _pickFromCamera,
+                    icon: const Icon(Icons.camera_alt_outlined, size: 20),
+                    label: const Text('Camera'),
+                  ),
+                ),
+              ],
+            ),
+
+            // Selected Thumbnails Preview
+            if (_selectedFiles.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.lg),
+              SizedBox(
+                height: 80,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _selectedFiles.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
+                  itemBuilder: (context, index) {
+                    return Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                           child: Container(
-                            decoration: const BoxDecoration(
-                              color: Colors.black54,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.close, size: 16, color: Colors.white),
+                            width: 80,
+                            height: 80,
+                            color: AppColors.surfaceLight,
+                            child: const Icon(Icons.image, color: AppColors.textSecondary),
                           ),
                         ),
+                        Positioned(
+                          top: 0,
+                          right: 0,
+                          child: GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _selectedFiles.removeAt(index);
+                              });
+                            },
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: const BoxDecoration(
+                                color: Colors.black54,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.close, size: 18, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+
+            const SizedBox(height: AppSpacing.xl),
+
+            // Gig selector
+            gigsAsync.when(
+              data: (gigs) {
+                return DropdownButtonFormField<String?>(
+                  initialValue: _selectedGigId,
+                  dropdownColor: AppColors.surface,
+                  decoration: const InputDecoration(
+                    labelText: 'Link to Gig',
+                    prefixIcon: Icon(Icons.event, color: AppColors.primary, size: 20),
+                  ),
+                  items: [
+                    const DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text('General Band Photo (No Gig)'),
+                    ),
+                    ...gigs.map((g) => DropdownMenuItem<String?>(
+                          value: g.id,
+                          child: Text(
+                            '${g.venueName} (${g.gigDate.day}/${g.gigDate.month})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        )),
+                  ],
+                  onChanged: (val) {
+                    setState(() {
+                      _selectedGigId = val;
+                    });
+                  },
+                );
+              },
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
+            ),
+
+            const SizedBox(height: AppSpacing.lg),
+
+            // Uploader Chips
+            const SectionHeader('Uploaded By'),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: members.map((m) {
+                  final isSelected = _uploadedBy == m;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.sm),
+                    child: ChoiceChip(
+                      label: Text(m),
+                      selected: isSelected,
+                      selectedColor: AppColors.primary.withValues(alpha: 0.16),
+                      backgroundColor: AppColors.surfaceLight,
+                      side: BorderSide(
+                        color: isSelected ? AppColors.primary : AppColors.border,
                       ),
-                    ],
+                      onSelected: (val) {
+                        if (val) setState(() => _uploadedBy = m);
+                      },
+                    ),
                   );
-                },
+                }).toList(),
+              ),
+            ),
+
+            const SizedBox(height: AppSpacing.lg),
+
+            // Tag Chips
+            const SectionHeader('Tags'),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: _availableTags.map((tag) {
+                  final isSelected = _selectedTags.contains(tag);
+                  return Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.sm),
+                    child: FilterChip(
+                      label: Text(tag, style: const TextStyle(fontSize: 13)),
+                      selected: isSelected,
+                      selectedColor: AppColors.secondary.withValues(alpha: 0.16),
+                      backgroundColor: AppColors.surfaceLight,
+                      side: BorderSide(
+                        color: isSelected ? AppColors.secondary : AppColors.border,
+                      ),
+                      onSelected: (val) {
+                        setState(() {
+                          if (val) {
+                            _selectedTags.add(tag);
+                          } else {
+                            _selectedTags.remove(tag);
+                          }
+                        });
+                      },
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+
+            if (_errorMessage != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                _errorMessage!,
+                style: textTheme.bodySmall?.copyWith(color: AppColors.error),
+              ),
+            ],
+
+            const SizedBox(height: AppSpacing.xl),
+
+            // Upload Action Button
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+              ),
+              onPressed: (_selectedFiles.isEmpty || _isUploading) ? null : _startUpload,
+              icon: _isUploading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.cloud_upload_outlined),
+              label: Text(
+                _isUploading
+                    ? 'Syncing to Immich & BandHQ...'
+                    : _selectedFiles.isEmpty
+                        ? 'Select Photos First'
+                        : 'Upload ${_selectedFiles.length} Photos',
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
               ),
             ),
           ],
-
-          const SizedBox(height: 14),
-
-          // Gig selector
-          gigsAsync.when(
-            data: (gigs) {
-              return DropdownButtonFormField<String?>(
-                initialValue: _selectedGigId,
-                dropdownColor: AppColors.surface,
-                decoration: InputDecoration(
-                  labelText: 'Link to Gig',
-                  prefixIcon: const Icon(Icons.event, color: AppColors.primary, size: 20),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                ),
-                items: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('General Band Photo (No Gig)'),
-                  ),
-                  ...gigs.map((g) => DropdownMenuItem<String?>(
-                        value: g.id,
-                        child: Text(
-                          '${g.venueName} (${g.gigDate.day}/${g.gigDate.month})',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      )),
-                ],
-                onChanged: (val) {
-                  setState(() {
-                    _selectedGigId = val;
-                  });
-                },
-              );
-            },
-            loading: () => const SizedBox.shrink(),
-            error: (_, _) => const SizedBox.shrink(),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Uploader Chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: members.map((m) {
-                final isSelected = _uploadedBy == m;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(m),
-                    selected: isSelected,
-                    selectedColor: AppColors.primary.withValues(alpha: 0.3),
-                    backgroundColor: AppColors.surfaceLight,
-                    side: BorderSide(
-                      color: isSelected ? AppColors.primary : AppColors.border,
-                    ),
-                    onSelected: (val) {
-                      if (val) setState(() => _uploadedBy = m);
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          // Tag Chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: _availableTags.map((tag) {
-                final isSelected = _selectedTags.contains(tag);
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: FilterChip(
-                    label: Text(tag, style: const TextStyle(fontSize: 12)),
-                    selected: isSelected,
-                    selectedColor: AppColors.secondary.withValues(alpha: 0.25),
-                    backgroundColor: AppColors.surfaceLight,
-                    side: BorderSide(
-                      color: isSelected ? AppColors.secondary : AppColors.border,
-                    ),
-                    onSelected: (val) {
-                      setState(() {
-                        if (val) {
-                          _selectedTags.add(tag);
-                        } else {
-                          _selectedTags.remove(tag);
-                        }
-                      });
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-
-          if (_errorMessage != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              _errorMessage!,
-              style: const TextStyle(color: AppColors.error, fontSize: 13),
-            ),
-          ],
-
-          const SizedBox(height: 18),
-
-          // Upload Action Button
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: (_selectedFiles.isEmpty || _isUploading) ? null : _startUpload,
-            icon: _isUploading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : const Icon(Icons.cloud_upload_outlined),
-            label: Text(
-              _isUploading
-                  ? 'Syncing to Immich & BandHQ...'
-                  : _selectedFiles.isEmpty
-                      ? 'Select Photos First'
-                      : 'Upload ${_selectedFiles.length} Photos',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

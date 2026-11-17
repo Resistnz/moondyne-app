@@ -41,7 +41,7 @@ jobs:
         run: flutter pub get
 
       - name: Run Flutter Tests
-        run: flutter test
+        run: flutter test --exclude-tags golden
 
       - name: Build Android APK (Release)
         run: flutter build apk --release

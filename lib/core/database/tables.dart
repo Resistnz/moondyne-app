@@ -157,3 +157,52 @@ class GigPhotos extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// A song demo / recording / chord chart auto-detected in a watched Dropbox
+/// folder. The id is derived from the Dropbox path so every band member's
+/// device detects the same card independently.
+class Demos extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text()();
+  TextColumn get dropboxPath => text()();
+  TextColumn get dropboxRev => text().nullable()();
+  TextColumn get fileName => text()();
+  TextColumn get kind => text().withDefault(const Constant('rough'))(); // full, rough, idea, live, chart, other
+  TextColumn get fileType => text().withDefault(const Constant('audio'))(); // audio, chart
+  TextColumn get songId => text().nullable()();
+  TextColumn get authors => text().withDefault(const Constant('[]'))(); // JSON array of member names
+  IntColumn get sizeBytes => integer().withDefault(const Constant(0))();
+  DateTimeColumn get detectedAt => dateTime().withDefault(currentDateAndTime)();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  TextColumn get syncStatus => text().withDefault(const Constant('synced'))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One member's feedback on one demo. A demo is "outstanding" for a member
+/// while no row exists for them.
+class DemoFeedback extends Table {
+  TextColumn get id => text()(); // fb_<demoId>_<member>
+  TextColumn get demoId => text()();
+  TextColumn get member => text()();
+  TextColumn get body => text()();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  TextColumn get syncStatus => text().withDefault(const Constant('synced'))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One member's personal priority order over demos (JSON array of demo ids,
+/// most-wanted first). Used for "My order" and the band-focus aggregate.
+class DemoRankings extends Table {
+  TextColumn get id => text()(); // rank_<member>
+  TextColumn get member => text()();
+  TextColumn get orderedIds => text().withDefault(const Constant('[]'))();
+  DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+  TextColumn get syncStatus => text().withDefault(const Constant('synced'))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

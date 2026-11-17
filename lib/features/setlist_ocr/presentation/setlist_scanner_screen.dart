@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../services/setlist_ocr_service.dart';
 
 class SetlistScannerScreen extends ConsumerStatefulWidget {
@@ -72,6 +74,7 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
   @override
   Widget build(BuildContext context) {
     final gigsAsync = ref.watch(allGigsStreamProvider);
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -93,51 +96,54 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
       ),
       bottomNavigationBar: _scannedSongs.isNotEmpty
           ? Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.md, AppSpacing.screen, AppSpacing.md),
               decoration: const BoxDecoration(
                 color: AppColors.surface,
                 border: Border(top: BorderSide(color: AppColors.border)),
               ),
               child: SafeArea(
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.save_alt),
-                  label: const Text('Save Setlist'),
-                  onPressed: () async {
-                    if (_selectedGigId == null || _selectedGigId!.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Please select a gig to attach this setlist to.')),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.save_alt, size: 18),
+                    label: const Text('Save Setlist'),
+                    onPressed: () async {
+                      if (_selectedGigId == null || _selectedGigId!.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Please select a gig to attach this setlist to.')),
+                        );
+                        return;
+                      }
+
+                      final gigRepo = ref.read(gigRepositoryProvider);
+                      if (gigRepo == null) return;
+
+                      final items = _scannedSongs.map((s) => {
+                            'songId': s.songId,
+                            'songTitle': s.title,
+                            'notes': s.notes,
+                            'rawOcrText': s.rawText,
+                          }).toList();
+
+                      await gigRepo.saveSetlistForGig(
+                        gigId: _selectedGigId!,
+                        items: items,
                       );
-                      return;
-                    }
 
-                    final gigRepo = ref.read(gigRepositoryProvider);
-                    if (gigRepo == null) return;
-
-                    final items = _scannedSongs.map((s) => {
-                          'songId': s.songId,
-                          'songTitle': s.title,
-                          'notes': s.notes,
-                          'rawOcrText': s.rawText,
-                        }).toList();
-
-                    await gigRepo.saveSetlistForGig(
-                      gigId: _selectedGigId!,
-                      items: items,
-                    );
-
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Saved ${_scannedSongs.length} songs to setlist')),
-                      );
-                      Navigator.pop(context);
-                    }
-                  },
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Saved ${_scannedSongs.length} songs to setlist')),
+                        );
+                        Navigator.pop(context);
+                      }
+                    },
+                  ),
                 ),
               ),
             )
           : null,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.screen),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -147,65 +153,73 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
                 if (_selectedGigId == null && gigs.isNotEmpty) {
                   _selectedGigId = gigs.first.id;
                 }
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _selectedGigId,
-                      decoration: const InputDecoration(
-                        border: InputBorder.none,
-                        labelText: 'Gig',
-                      ),
-                      items: gigs.map((g) {
-                        return DropdownMenuItem(
-                          value: g.id,
-                          child: Text('${g.venueName} - ${g.title}'),
-                        );
-                      }).toList(),
-                      onChanged: (val) => setState(() => _selectedGigId = val),
-                    ),
+                return AppSection(
+                  title: 'Attach to Gig',
+                  icon: Icons.event,
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _selectedGigId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Gig'),
+                    items: gigs.map((g) {
+                      return DropdownMenuItem(
+                        value: g.id,
+                        child: Text(
+                          '${g.venueName} - ${g.title}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (val) => setState(() => _selectedGigId = val),
                   ),
                 );
               },
               loading: () => const SizedBox.shrink(),
               error: (_, _) => const SizedBox.shrink(),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.cardGap),
 
             // If no image is captured yet, show camera capture options
             if (_selectedImageBytes == null) ...[
               Card(
+                margin: EdgeInsets.zero,
                 child: Padding(
-                  padding: const EdgeInsets.all(28),
+                  padding: const EdgeInsets.all(AppSpacing.xxl),
                   child: Column(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(AppSpacing.xl),
                         decoration: BoxDecoration(
                           color: AppColors.accent.withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(Icons.document_scanner, size: 52, color: AppColors.accent),
                       ),
-                      const SizedBox(height: 16),
-                      const Text(
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
                         'Scan Handwritten Setlist',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        style: textTheme.titleLarge,
+                        textAlign: TextAlign.center,
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        'Snap the handwritten setlist and Gemini reads the songs, matching them against the Moondyne catalog. You can reorder and add missing songs before saving.',
+                        style: textTheme.bodySmall,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
                       Row(
                         children: [
                           Expanded(
                             child: ElevatedButton.icon(
-                              icon: const Icon(Icons.camera_alt),
+                              icon: const Icon(Icons.camera_alt, size: 18),
                               label: const Text('Camera'),
                               onPressed: () => _captureImage(ImageSource.camera),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: OutlinedButton.icon(
-                              icon: const Icon(Icons.photo_library),
+                              icon: const Icon(Icons.photo_library, size: 18),
                               label: const Text('Gallery'),
                               onPressed: () => _captureImage(ImageSource.gallery),
                             ),
@@ -219,40 +233,51 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
             ] else ...[
               // Image preview + OCR processing status
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadius.field,
                 child: Container(
-                  height: 180,
+                  height: 200,
                   width: double.infinity,
                   color: Colors.black,
                   child: Image.memory(_selectedImageBytes!, fit: BoxFit.cover),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.cardGap),
 
               if (_isProcessing)
                 Card(
+                  margin: EdgeInsets.zero,
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(AppSpacing.xl),
                     child: Column(
                       children: [
                         const CircularProgressIndicator(),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppSpacing.lg),
                         Text(
                           _statusMessage ?? 'Reading setlist handwriting...',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                          style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                          textAlign: TextAlign.center,
                         ),
                       ],
                     ),
                   ),
                 ),
 
+              if (!_isProcessing && _scannedSongs.isEmpty)
+                EmptyState(
+                  icon: Icons.music_off_outlined,
+                  title: 'No songs recognized',
+                  message: _statusMessage ?? 'Try retaking the photo with better lighting and the full setlist in frame.',
+                ),
+
               if (!_isProcessing && _scannedSongs.isNotEmpty) ...[
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Recognized Songs (${_scannedSongs.length})',
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    Expanded(
+                      child: Text(
+                        'Recognized Songs (${_scannedSongs.length})',
+                        style: textTheme.titleLarge,
+                      ),
                     ),
                     TextButton.icon(
                       icon: const Icon(Icons.add, size: 18),
@@ -272,7 +297,7 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
 
                 ReorderableListView.builder(
                   shrinkWrap: true,
@@ -291,21 +316,23 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
                     final song = _scannedSongs[idx];
                     return Card(
                       key: ValueKey('scanned_${song.order}_${song.title}'),
+                      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                       child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
                         leading: CircleAvatar(
-                          backgroundColor: AppColors.primary.withValues(alpha: 0.2),
+                          backgroundColor: AppColors.primary.withValues(alpha: 0.16),
                           child: Text(
                             '${song.order}',
                             style: const TextStyle(color: AppColors.primaryLight, fontWeight: FontWeight.bold),
                           ),
                         ),
-                        title: Text(
-                          song.title,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
+                        title: Text(song.title),
                         subtitle: song.notes != null && song.notes!.isNotEmpty
-                            ? Text(song.notes!, style: const TextStyle(color: AppColors.textMuted, fontSize: 12))
-                            : Text('Transcribed: "${song.rawText}"', style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                            ? Text(song.notes!, style: textTheme.bodySmall)
+                            : Text(
+                                'Transcribed: "${song.rawText}"',
+                                style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                              ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -319,7 +346,7 @@ class _SetlistScannerScreenState extends ConsumerState<SetlistScannerScreen> {
                                 message: 'One-off / New Song',
                                 child: Icon(Icons.help_outline, color: AppColors.warning, size: 20),
                               ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: AppSpacing.sm),
                             const Icon(Icons.drag_handle, color: AppColors.textMuted),
                           ],
                         ),

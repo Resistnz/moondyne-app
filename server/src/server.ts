@@ -120,6 +120,9 @@ interface SyncStore {
   setlists: Map<string, any>;
   members: Map<string, any>;
   photos: Map<string, BandPhoto>;
+  demos: Map<string, any>;
+  demoFeedback: Map<string, any>;
+  demoRankings: Map<string, any>;
   tombstones: Map<string, Tombstone>;
 }
 
@@ -131,6 +134,9 @@ const store: SyncStore = {
   setlists: new Map(),
   members: new Map(),
   photos: new Map(),
+  demos: new Map(),
+  demoFeedback: new Map(),
+  demoRankings: new Map(),
   tombstones: new Map(),
 };
 
@@ -151,6 +157,9 @@ function saveStore() {
       setlists: Array.from(store.setlists.entries()),
       members: Array.from(store.members.entries()),
       photos: Array.from(store.photos.entries()),
+      demos: Array.from(store.demos.entries()),
+      demoFeedback: Array.from(store.demoFeedback.entries()),
+      demoRankings: Array.from(store.demoRankings.entries()),
       tombstones: Array.from(store.tombstones.entries()),
     };
     fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2), 'utf-8');
@@ -171,6 +180,9 @@ function loadStore() {
       if (parsed.setlists) store.setlists = new Map(parsed.setlists);
       if (parsed.members) store.members = new Map(parsed.members);
       if (parsed.photos) store.photos = new Map(parsed.photos);
+      if (parsed.demos) store.demos = new Map(parsed.demos);
+      if (parsed.demoFeedback) store.demoFeedback = new Map(parsed.demoFeedback);
+      if (parsed.demoRankings) store.demoRankings = new Map(parsed.demoRankings);
       if (parsed.tombstones) store.tombstones = new Map(parsed.tombstones);
       console.log(
         `[Moondyne Sync Server] Loaded persisted data: ${store.songs.size} songs, ${store.gigs.size} gigs, ${store.finances.size} finances, ${store.tasks.size} tasks, ${store.setlists.size} setlists, ${store.members.size} members, ${store.photos.size} photos, ${store.tombstones.size} tombstones`
@@ -215,6 +227,16 @@ function deleteRecord(table: string, id: string, deletedAt: string) {
   else if (table === 'finances') store.finances.delete(id);
   else if (table === 'setlists') store.setlists.delete(id);
   else if (table === 'members') store.members.delete(id);
+  else if (table === 'demos') {
+    store.demos.delete(id);
+    for (const [fId, f] of store.demoFeedback) {
+      if (f.demoId === id) {
+        store.demoFeedback.delete(fId);
+        store.tombstones.set(`demo_feedback_${fId}`, { id: fId, table: 'demo_feedback', deletedAt });
+      }
+    }
+  } else if (table === 'demo_feedback') store.demoFeedback.delete(id);
+  else if (table === 'demo_rankings') store.demoRankings.delete(id);
   else if (table === 'photos') {
     const photo = store.photos.get(id);
     if (photo && photo.fileName) {
@@ -698,6 +720,9 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
     setlists,
     members,
     photos,
+    demos,
+    demoFeedback,
+    demoRankings,
     deletedTasks,
     deletedGigs,
     deletedSongs,
@@ -705,6 +730,8 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
     deletedSetlists,
     deletedMembers,
     deletedPhotos,
+    deletedDemos,
+    deletedDemoFeedback,
     deletions,
   } = req.body;
   const nowIso = new Date().toISOString();
@@ -749,6 +776,18 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
   if (Array.isArray(deletedPhotos)) {
     for (const id of deletedPhotos) {
       deleteRecord('photos', id, nowIso);
+      updatedCount++;
+    }
+  }
+  if (Array.isArray(deletedDemos)) {
+    for (const id of deletedDemos) {
+      deleteRecord('demos', id, nowIso);
+      updatedCount++;
+    }
+  }
+  if (Array.isArray(deletedDemoFeedback)) {
+    for (const id of deletedDemoFeedback) {
+      deleteRecord('demo_feedback', id, nowIso);
       updatedCount++;
     }
   }
@@ -824,6 +863,33 @@ app.post('/api/sync/push', authMiddleware, (req: Request, res: Response) => {
     }
   }
 
+  if (Array.isArray(demos)) {
+    for (const d of demos) {
+      if (d.id && !isTombstoned('demos', d.id, d.updatedAt)) {
+        store.demos.set(d.id, { ...d, serverUpdatedAt: nowIso });
+        updatedCount++;
+      }
+    }
+  }
+
+  if (Array.isArray(demoFeedback)) {
+    for (const f of demoFeedback) {
+      if (f.id && !isTombstoned('demo_feedback', f.id, f.updatedAt)) {
+        store.demoFeedback.set(f.id, { ...f, serverUpdatedAt: nowIso });
+        updatedCount++;
+      }
+    }
+  }
+
+  if (Array.isArray(demoRankings)) {
+    for (const r of demoRankings) {
+      if (r.id && !isTombstoned('demo_rankings', r.id, r.updatedAt)) {
+        store.demoRankings.set(r.id, { ...r, serverUpdatedAt: nowIso });
+        updatedCount++;
+      }
+    }
+  }
+
   broadcast({
     event: 'DELTA_UPDATE',
     updatedCount,
@@ -878,6 +944,9 @@ app.get('/api/sync/pull', authMiddleware, (req: Request, res: Response) => {
     finances: filterRecent(store.finances),
     setlists: filterRecent(store.setlists),
     members: filterRecent(store.members),
+    demos: filterRecent(store.demos),
+    demoFeedback: filterRecent(store.demoFeedback),
+    demoRankings: filterRecent(store.demoRankings),
     deleted: {
       tasks: tombstonesSince.filter((t) => t.table === 'tasks').map((t) => t.id),
       gigs: tombstonesSince.filter((t) => t.table === 'gigs').map((t) => t.id),
@@ -886,6 +955,9 @@ app.get('/api/sync/pull', authMiddleware, (req: Request, res: Response) => {
       setlists: tombstonesSince.filter((t) => t.table === 'setlists').map((t) => t.id),
       members: tombstonesSince.filter((t) => t.table === 'members').map((t) => t.id),
       photos: tombstonesSince.filter((t) => t.table === 'photos').map((t) => t.id),
+      demos: tombstonesSince.filter((t) => t.table === 'demos').map((t) => t.id),
+      demo_feedback: tombstonesSince.filter((t) => t.table === 'demo_feedback').map((t) => t.id),
+      demo_rankings: tombstonesSince.filter((t) => t.table === 'demo_rankings').map((t) => t.id),
     },
     timestamp: new Date().toISOString(),
   });

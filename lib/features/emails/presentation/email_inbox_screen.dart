@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 import 'email_draft_sheet.dart';
 
 class EmailInboxScreen extends ConsumerStatefulWidget {
@@ -20,6 +22,7 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
   Widget build(BuildContext context) {
     final emailsAsync = ref.watch(emailsStreamProvider);
     final gmail = ref.watch(gmailServiceProvider);
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -47,60 +50,58 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
         children: [
           // Google Auth Connection Banner
           Container(
-            margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            margin: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.md, AppSpacing.screen, AppSpacing.sm),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadius.field,
               border: Border.all(color: AppColors.border),
             ),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(AppSpacing.sm),
                   decoration: BoxDecoration(
                     color: AppColors.secondary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),
                   child: const Icon(Icons.mail, color: AppColors.secondary, size: 20),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         gmail?.currentUser != null ? gmail!.currentUser!.email : 'Google Account',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        style: textTheme.titleSmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         gmail?.currentUser != null ? 'Connected' : 'Not connected',
-                        style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: gmail?.currentUser != null ? AppColors.success : AppColors.textMuted,
+                        ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: AppSpacing.sm),
                 if (gmail?.currentUser == null)
                   ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      visualDensity: VisualDensity.compact,
-                    ),
                     onPressed: () async {
                       await gmail?.signIn();
                     },
-                    child: const Text('Connect', style: TextStyle(fontSize: 12)),
+                    child: const Text('Connect'),
                   )
                 else
                   OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      visualDensity: VisualDensity.compact,
-                    ),
                     onPressed: () async {
                       await gmail?.signOut();
                     },
-                    child: const Text('Disconnect', style: TextStyle(fontSize: 12)),
+                    child: const Text('Disconnect'),
                   ),
               ],
             ),
@@ -111,23 +112,17 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
             child: emailsAsync.when(
               data: (emails) {
                 if (emails.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.mark_email_read_outlined, size: 48, color: AppColors.textMuted),
-                        SizedBox(height: 12),
-                        Text(
-                          'No incoming emails found.',
-                          style: TextStyle(color: AppColors.textSecondary, fontSize: 16),
-                        ),
-                      ],
+                  return const Center(
+                    child: EmptyState(
+                      icon: Icons.mark_email_read_outlined,
+                      title: 'No incoming emails found.',
+                      message: 'Tap refresh to sync the latest messages from Gmail.',
                     ),
                   );
                 }
 
                 return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.xs, AppSpacing.screen, 96),
                   itemCount: emails.length,
                   itemBuilder: (context, idx) {
                     final email = emails[idx];
@@ -147,6 +142,7 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
   Widget _buildEmailCard(BuildContext context, Email email) {
     final hasDraftReady = email.draftStatus == 'pending_review' && email.autoDraftReply != null;
     final isReplied = email.isReplied || email.draftStatus == 'sent';
+    final textTheme = Theme.of(context).textTheme;
 
     final isRunsheet = ('${email.subject} ${email.bodyText}').toLowerCase().contains('runsheet') ||
         (('${email.subject} ${email.bodyText}').toLowerCase().contains('set times') &&
@@ -154,8 +150,9 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
         ('${email.subject} ${email.bodyText}').toLowerCase().contains('.pdf');
 
     return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.cardGap),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppRadius.card,
         onTap: () {
           showModalBottomSheet(
             context: context,
@@ -164,7 +161,7 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
           );
         },
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -173,7 +170,7 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
                 children: [
                   CircleAvatar(
                     backgroundColor: (isRunsheet
-                        ? AppColors.accent.withValues(alpha: 0.2)
+                        ? AppColors.accent.withValues(alpha: 0.16)
                         : (hasDraftReady ? AppColors.primary : AppColors.surfaceLight)),
                     child: Icon(
                       isRunsheet
@@ -181,11 +178,11 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
                           : (hasDraftReady ? Icons.auto_awesome : Icons.mail),
                       color: isRunsheet
                           ? AppColors.accent
-                          : (hasDraftReady ? const Color(0xFF0E1015) : AppColors.textSecondary),
-                      size: 18,
+                          : (hasDraftReady ? Colors.white : AppColors.textSecondary),
+                      size: 20,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,95 +192,71 @@ class _EmailInboxScreenState extends ConsumerState<EmailInboxScreen> {
                             Expanded(
                               child: Text(
                                 email.senderName ?? email.sender,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                style: textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            const SizedBox(width: AppSpacing.sm),
                             Text(
                               DateFormat('d MMM, h:mm a').format(email.receivedAt),
-                              style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                              style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
                           email.subject,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          style: textTheme.titleSmall,
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 email.snippet ?? email.bodyText,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                style: textTheme.bodySmall,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.md),
               // Status Badge
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Wrap(
-                    spacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (isRunsheet)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondary.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.secondary.withValues(alpha: 0.35)),
+                  Expanded(
+                    child: Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (isRunsheet)
+                          const AppBadge(
+                            label: 'Runsheet',
+                            color: AppColors.secondary,
+                            icon: Icons.picture_as_pdf_outlined,
+                            compact: true,
                           ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.picture_as_pdf_outlined, size: 11, color: AppColors.secondary),
-                              SizedBox(width: 4),
-                              Text('Runsheet', style: TextStyle(color: AppColors.secondary, fontSize: 10, fontWeight: FontWeight.bold)),
-                            ],
+                        if (hasDraftReady)
+                          const AppBadge(
+                            label: 'Draft',
+                            color: AppColors.accent,
+                            icon: Icons.auto_awesome,
+                            compact: true,
+                          )
+                        else if (isReplied)
+                          const AppBadge(
+                            label: 'Replied',
+                            color: AppColors.success,
+                            icon: Icons.check,
+                            compact: true,
                           ),
-                        ),
-                      if (hasDraftReady)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.accent.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.auto_awesome, size: 12, color: AppColors.accent),
-                              SizedBox(width: 4),
-                              Text('Draft', style: TextStyle(color: AppColors.accent, fontSize: 11, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        )
-                      else if (isReplied)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.success.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.check, size: 12, color: AppColors.success),
-                              SizedBox(width: 4),
-                              Text('Replied', style: TextStyle(color: AppColors.success, fontSize: 11, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-
-                  const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
+                  const Icon(Icons.chevron_right, size: 20, color: AppColors.textMuted),
                 ],
               ),
             ],

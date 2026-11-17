@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../data/photo_repository.dart';
 
 class PhotoViewerScreen extends ConsumerStatefulWidget {
@@ -96,7 +98,12 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
       _statusMessage = 'Preparing original for sharing...';
     });
 
-    final success = await repo.shareToSocials(widget.photo);
+    bool success = false;
+    try {
+      success = await repo.shareToSocials(widget.photo);
+    } catch (_) {
+      success = false;
+    }
 
     if (mounted) {
       setState(() {
@@ -115,11 +122,16 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
       _statusMessage = 'Downloading master original...';
     });
 
-    final file = await repo.downloadToTempCache(
-      widget.photo,
-      widget.photo.fileName,
-      mimeType: widget.photo.mimeType,
-    );
+    File? file;
+    try {
+      file = await repo.downloadToTempCache(
+        widget.photo,
+        widget.photo.fileName,
+        mimeType: widget.photo.mimeType,
+      );
+    } catch (_) {
+      file = null;
+    }
 
     if (mounted) {
       setState(() {
@@ -220,24 +232,24 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
               right: 0,
               child: Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
                   decoration: BoxDecoration(
                     color: Colors.black87,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: AppRadius.field,
                     border: Border.all(color: AppColors.primary.withValues(alpha: 0.5)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: const [
                       SizedBox(
-                        width: 14,
-                        height: 14,
+                        width: 16,
+                        height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
                       ),
-                      SizedBox(width: 8),
+                      SizedBox(width: AppSpacing.sm),
                       Text(
                         'Loading HD Preview...',
-                        style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
+                        style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
                       ),
                     ],
                   ),
@@ -253,24 +265,18 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
             child: Container(
               padding: EdgeInsets.only(
                 top: MediaQuery.of(context).padding.top + 8,
-                left: 12,
-                right: 12,
-                bottom: 12,
+                left: AppSpacing.sm,
+                right: AppSpacing.sm,
+                bottom: AppSpacing.md,
               ),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.black87, Colors.transparent],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
+              color: Colors.black.withValues(alpha: 0.6),
               child: Row(
                 children: [
                   IconButton(
                     icon: const Icon(Icons.arrow_back, color: Colors.white),
                     onPressed: () => Navigator.pop(context),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,34 +290,24 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 16,
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w700,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             if (_isHighResLoaded) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: AppColors.success.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: AppColors.success, width: 0.8),
-                                ),
-                                child: const Text(
-                                  'HD',
-                                  style: TextStyle(color: AppColors.success, fontSize: 10, fontWeight: FontWeight.bold),
-                                ),
-                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              const AppBadge(label: 'HD', color: AppColors.success, compact: true),
                             ],
                           ],
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           '${photo.uploadedAt.day}/${photo.uploadedAt.month}/${photo.uploadedAt.year} • ${photo.uploadedBy}${photo.isVideo ? " • Video" : ""}',
                           style: const TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 12,
+                            fontSize: 13,
                           ),
                         ),
                       ],
@@ -333,24 +329,18 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
             right: 0,
             child: Container(
               padding: EdgeInsets.only(
-                top: 16,
-                left: 16,
-                right: 16,
-                bottom: MediaQuery.of(context).padding.bottom + 16,
+                top: AppSpacing.lg,
+                left: AppSpacing.screen,
+                right: AppSpacing.screen,
+                bottom: MediaQuery.of(context).padding.bottom + AppSpacing.lg,
               ),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Colors.transparent, Colors.black87, Colors.black],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
+              color: Colors.black.withValues(alpha: 0.7),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (_statusMessage != null)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
                       child: Text(
                         _statusMessage!,
                         style: const TextStyle(
@@ -391,7 +381,7 @@ class _PhotoViewerScreenState extends ConsumerState<PhotoViewerScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppSpacing.md),
                       // Download High-Res Original Button
                       Expanded(
                         flex: 2,

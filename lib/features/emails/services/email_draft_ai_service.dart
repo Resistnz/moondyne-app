@@ -73,12 +73,9 @@ class EmailDraftAiService {
 
   GigRepository get gigRepository => _gigRepository;
 
-  // Moondyne Official Payment Details
-  static const String bankName = 'Commonwealth Bank of Australia';
-  static const String accountName = 'Moondyne Band';
-  static const String bsbNumber = '066-123';
-  static const String accountNumber = '1289 4567';
-  static const String bandAbn = '54 812 940 312';
+  // Moondyne stage plot asset. Payment & identity details are NOT hardcoded
+  // here — they are read from the persisted Settings (Band Profile /
+  // Invoicing & Banking) so there is a single source of truth.
   static const String stagePlotPdfUrl = 'https://moondyne.band/docs/moondyne_stage_plot_2026.pdf';
 
   /// Intelligent multi-intent classifier and automated action generator.
@@ -122,7 +119,7 @@ class EmailDraftAiService {
     if (isInvoice) {
       final amount = _extractAmount(combined) ?? 600.0;
       final venue = _extractVenueName(combined) ?? senderName.split('|')[0].trim();
-      final draft = _generateInvoiceDraftReply(
+      final draft = await _generateInvoiceDraftReply(
         senderName: senderName,
         subject: subject,
         amount: amount,
@@ -236,28 +233,37 @@ Toby & Moondyne
 moondyne.band''';
   }
 
-  /// Template 2: Moondyne Tax Invoice with Banking Details
-  String _generateInvoiceDraftReply({
+  /// Template 2: Moondyne Tax Invoice with Banking Details.
+  /// Identity & payment details come from the persisted Settings.
+  Future<String> _generateInvoiceDraftReply({
     required String senderName,
     required String subject,
     required double amount,
     required String venueName,
-  }) {
+  }) async {
     final name = senderName.isNotEmpty ? senderName.split(' ')[0] : 'there';
     final invoiceNum = 'MD-${DateTime.now().year}${DateTime.now().month.toString().padLeft(2, '0')}-${(amount.toInt())}';
 
+    final bandName = await _secureStorage.getInvoiceBandName();
+    final bandAbn = await _secureStorage.getInvoiceBandAbn();
+    final accountName = await _secureStorage.getInvoiceAccountName();
+    final bsbNumber = await _secureStorage.getInvoiceBsb();
+    final accountNumber = await _secureStorage.getInvoiceAccountNumber();
+    final bankName = await _secureStorage.getInvoiceBankName();
+    final terms = await _secureStorage.getInvoicePaymentTerms();
+
     return '''Hi $name,
 
-Thanks for having Moondyne! Please find our tax invoice details below for our live performance:
+Thanks for having $bandName! Please find our tax invoice details below for our live performance:
 
 ========================================
 TAX INVOICE #$invoiceNum
-Band: Moondyne
+Band: $bandName
 ABN: $bandAbn
 Venue: $venueName
 Service: 1x Headline Performance
 Total Amount Due: \$${amount.toStringAsFixed(2)} AUD
-Terms: Net 7 Days
+Terms: $terms
 ========================================
 
 EFT PAYMENT DETAILS:
@@ -270,7 +276,7 @@ EFT PAYMENT DETAILS:
 Please feel free to email remittance advice once processed. Looking forward to rocking with you again soon!
 
 Best regards,
-Toby & Moondyne
+Toby & $bandName
 moondyne.band''';
   }
 

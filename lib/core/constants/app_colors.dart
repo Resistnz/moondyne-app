@@ -24,8 +24,9 @@ class AppColors {
 
   // Typography Hierarchy (Warm Parchment & Weathered Bone)
   static const Color textPrimary = Color(0xFFF5EFEB);
-  static const Color textSecondary = Color(0xFFAFA79D);
-  static const Color textMuted = Color(0xFF756E65);
+  static const Color textSecondary = Color(0xFFB5ADA3);
+  // Muted text keeps >= 4.5:1 contrast on surface for small captions.
+  static const Color textMuted = Color(0xFF8D8579);
 
   // Badges & Tag Highlights
   static const Color originalBadge = Color(0xFFD2693E); // Terracotta for Moondyne Originals

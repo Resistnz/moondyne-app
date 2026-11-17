@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../services/tax_export_service.dart';
 import 'finance_entry_dialog.dart';
 import 'invoice_generate_dialog.dart';
@@ -27,6 +29,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const DrawerMenuButton(),
         title: const Text('Treasury'),
         actions: [
           IconButton(
@@ -48,15 +51,12 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          showDialog(
-            context: context,
-            builder: (_) => const FinanceEntryDialog(),
-          );
+          FinanceEntryDialog.show(context);
         },
         child: const Icon(Icons.add, size: 24),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+        padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.md, AppSpacing.screen, 90),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -65,32 +65,19 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               data: (summary) {
                 return Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(18),
+                    padding: const EdgeInsets.all(AppSpacing.cardPadding),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'NET BALANCE',
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
+                        Text('NET BALANCE', style: Theme.of(context).textTheme.labelSmall),
+                        const SizedBox(height: AppSpacing.sm),
                         Text(
                           '\$${summary.currentBalance.toStringAsFixed(2)}',
-                          style: const TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
-                            color: AppColors.textPrimary,
-                          ),
+                          style: Theme.of(context).textTheme.displaySmall,
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppSpacing.lg),
                         const Divider(color: AppColors.border, height: 1),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.lg),
                         Row(
                           children: [
                             Expanded(
@@ -101,7 +88,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                                 AppColors.success,
                               ),
                             ),
-                            Container(width: 1, height: 32, color: AppColors.border),
+                            Container(width: 1, height: 36, color: AppColors.border),
                             Expanded(
                               child: _buildMetric(
                                 Icons.arrow_downward,
@@ -113,59 +100,21 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                           ],
                         ),
                         if (summary.owedToBandCount > 0) ...[
-                          const SizedBox(height: 12),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () => setState(() => _selectedTab = 3),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: AppColors.warning.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: AppColors.warning.withValues(alpha: 0.25)),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.schedule, color: AppColors.warning, size: 16),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Owed: ${NumberFormat.simpleCurrency().format(summary.owedToBandTotal)} (${summary.owedToBandCount} pending)',
-                                      style: const TextStyle(color: AppColors.warning, fontSize: 12, fontWeight: FontWeight.w600),
-                                    ),
-                                  ),
-                                  const Icon(Icons.chevron_right, size: 16, color: AppColors.warning),
-                                ],
-                              ),
-                            ),
+                          const SizedBox(height: AppSpacing.lg),
+                          _buildPendingBanner(
+                            icon: Icons.schedule,
+                            color: AppColors.warning,
+                            text:
+                                'Owed: ${NumberFormat.simpleCurrency().format(summary.owedToBandTotal)} (${summary.owedToBandCount} pending)',
                           ),
                         ],
                         if (summary.needToPayCount > 0) ...[
-                          const SizedBox(height: 8),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () => setState(() => _selectedTab = 3),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF97316).withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFFF97316).withValues(alpha: 0.25)),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.payment, color: Color(0xFFF97316), size: 16),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Bills: ${NumberFormat.simpleCurrency().format(summary.needToPayTotal)} (${summary.needToPayCount} pending)',
-                                      style: const TextStyle(color: Color(0xFFF97316), fontSize: 12, fontWeight: FontWeight.w600),
-                                    ),
-                                  ),
-                                  const Icon(Icons.chevron_right, size: 16, color: Color(0xFFF97316)),
-                                ],
-                              ),
-                            ),
+                          const SizedBox(height: AppSpacing.sm),
+                          _buildPendingBanner(
+                            icon: Icons.payment,
+                            color: AppColors.invoiceColor,
+                            text:
+                                'Bills: ${NumberFormat.simpleCurrency().format(summary.needToPayTotal)} (${summary.needToPayCount} pending)',
                           ),
                         ],
                       ],
@@ -176,50 +125,35 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               loading: () => const Card(child: Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))),
               error: (e, _) => Text('Error: $e'),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.cardGap),
 
             // Quick Actions: Generate Invoice & Log Entry
             Row(
               children: [
                 Expanded(
                   child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    icon: const Icon(Icons.picture_as_pdf, size: 18),
-                    label: const Text('Generate Invoice', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    label: const Text('Generate Invoice'),
                     onPressed: () => InvoiceGenerateDialog.show(context),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.textPrimary,
-                      side: const BorderSide(color: AppColors.border),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Log Entry', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    label: const Text('Log Entry'),
                     onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (_) => const FinanceEntryDialog(),
-                      );
+                      FinanceEntryDialog.show(context);
                     },
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.cardGap),
 
             // Financial Graphs & Trends Widget (Money over time & Cash Flow)
             TreasuryChartsWidget(records: recordsAsync.value ?? []),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.cardGap),
 
             // Tab Filters: All vs Income vs Expenses (with optional Pending)
             summaryAsync.maybeWhen(
@@ -228,12 +162,12 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                 return Row(
                   children: [
                     Expanded(child: _buildFilterTab('All', 0)),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(child: _buildFilterTab('Income', 1)),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(child: _buildFilterTab('Expenses', 2)),
                     if (hasPending) ...[
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(child: _buildFilterTab('Pending', 3)),
                     ],
                   ],
@@ -242,14 +176,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               orElse: () => Row(
                 children: [
                   Expanded(child: _buildFilterTab('All', 0)),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(child: _buildFilterTab('Income', 1)),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(child: _buildFilterTab('Expenses', 2)),
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.md),
 
             // Records List
             recordsAsync.when(
@@ -268,19 +202,11 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                 }).toList();
 
                 if (filtered.isEmpty) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40),
-                      child: Column(
-                        children: [
-                          Icon(Icons.receipt_long, size: 40, color: AppColors.textMuted),
-                          SizedBox(height: 10),
-                          Text(
-                            'No transactions',
-                            style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
-                          ),
-                        ],
-                      ),
+                  return const Card(
+                    child: EmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'No transactions',
+                      message: 'Nothing in the ledger matches this filter yet.',
                     ),
                   );
                 }
@@ -298,11 +224,11 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Text('Error loading ledger: $e'),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.sectionGap),
 
             // Tax & Excel Export Card (Placed below all information)
             _buildTaxExportCard(context, recordsAsync.value ?? []),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpacing.sectionGap),
           ],
         ),
       ),
@@ -310,64 +236,53 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   }
 
   Widget _buildTaxExportCard(BuildContext context, List<Finance> records) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
+    return AppSection(
+      title: 'Export Ledger',
+      subtitle: 'Download .csv spreadsheet',
+      icon: Icons.table_view_outlined,
+      iconColor: AppColors.primary,
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton.icon(
+          icon: const Icon(Icons.file_download_outlined, size: 18),
+          label: const Text('Export CSV'),
+          onPressed: () => _handleTaxExport(context, records),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.table_view, color: AppColors.primary, size: 22),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Export Ledger',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+    );
+  }
+
+  Widget _buildPendingBanner({
+    required IconData icon,
+    required Color color,
+    required String text,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: () => setState(() => _selectedTab = 3),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.md),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 18),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w600,
                     ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Download .csv spreadsheet',
-                      style: TextStyle(fontSize: 12, color: AppColors.textMuted),
-                    ),
-                  ],
-                ),
               ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              ),
-              icon: const Icon(Icons.file_download, size: 18),
-              label: const Text(
-                'Export CSV',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-              ),
-              onPressed: () => _handleTaxExport(context, records),
             ),
-          ),
-        ],
+            Icon(Icons.chevron_right, size: 18, color: color),
+          ],
+        ),
       ),
     );
   }
@@ -376,42 +291,46 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     final isSelected = _selectedTab == tabIndex;
     return InkWell(
       onTap: () => setState(() => _selectedTab = tabIndex),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primary.withValues(alpha: 0.15) : AppColors.surface,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
         ),
         alignment: Alignment.center,
         child: Text(
           label,
-          style: TextStyle(
-            color: isSelected ? AppColors.primary : AppColors.textMuted,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            fontSize: 13,
-          ),
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: isSelected ? AppColors.primaryLight : AppColors.textMuted,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+              ),
         ),
       ),
     );
   }
 
   Widget _buildMetric(IconData icon, String label, String value, Color color) {
+    final theme = Theme.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, color: color, size: 16),
-        const SizedBox(width: 8),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
-            Text(
-              value,
-              style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.bold),
-            ),
-          ],
+        Icon(icon, color: color, size: 18),
+        const SizedBox(width: AppSpacing.sm),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label.toUpperCase(), style: theme.textTheme.labelSmall),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: theme.textTheme.titleMedium?.copyWith(color: color),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -431,154 +350,149 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       color = isPending ? AppColors.warning : AppColors.success;
       icon = Icons.arrow_upward; // UP arrow is income
     } else {
-      color = isPending ? const Color(0xFFF97316) : AppColors.error;
+      color = isPending ? AppColors.invoiceColor : AppColors.error;
       icon = Icons.arrow_downward; // DOWN arrow is expenditure
     }
 
+    final theme = Theme.of(context);
+    final hasUrl = item.invoiceUrl != null && item.invoiceUrl!.isNotEmpty;
+
     return Card(
-      margin: const EdgeInsets.only(bottom: 6),
+      margin: const EdgeInsets.only(bottom: AppSpacing.cardGap),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.card,
         onTap: () {
           // Tap to edit record
-          showDialog(
-            context: context,
-            builder: (_) => FinanceEntryDialog(existingFinance: item),
-          );
+          FinanceEntryDialog.show(context, existingFinance: item);
         },
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 16,
-                    backgroundColor: color.withValues(alpha: 0.15),
-                    child: Icon(icon, color: color, size: 16),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(icon, color: color, size: 20),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           item.title,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          style: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
                         ),
-                        const SizedBox(height: 2),
-                        Row(
+                        const SizedBox(height: AppSpacing.xs),
+                        Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: 2,
                           children: [
                             Text(
                               DateFormat('d MMM yyyy').format(item.date),
-                              style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                              style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
                             ),
-                            const SizedBox(width: 6),
                             Text(
                               '• ${item.category}',
-                              style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                              style: theme.textTheme.bodySmall,
                             ),
-                            if (item.recordedBy != null) ...[
-                              const SizedBox(width: 6),
-                              Text('• by ${item.recordedBy}', style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                            ],
+                            if (item.recordedBy != null)
+                              Text(
+                                '• by ${item.recordedBy}',
+                                style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                              ),
                           ],
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
                         '${isIncome ? "+" : "-"}\$${item.amount.toStringAsFixed(2)}',
-                        style: TextStyle(
+                        style: theme.textTheme.titleMedium?.copyWith(
                           color: color,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 2),
-                      const Text('Tap to edit', style: TextStyle(color: AppColors.textMuted, fontSize: 9)),
+                      Text('Tap to edit', style: theme.textTheme.labelMedium?.copyWith(color: AppColors.textMuted)),
                     ],
                   ),
                 ],
               ),
               if (hasStatusOrDetails) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.md),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        if (item.invoiceStatus != null)
-                          _buildStatusBadge(context, item),
-                        if (item.invoiceNumber != null && item.invoiceNumber!.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Text(item.invoiceNumber!, style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                        ],
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        if (isPending)
-                          TextButton.icon(
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              foregroundColor: isIncome ? AppColors.warning : const Color(0xFFF97316),
-                            ),
-                            icon: const Icon(Icons.check_circle_outline, size: 14),
-                            label: Text(
-                              isIncome ? 'Mark Received' : 'Mark Paid',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                            ),
-                            onPressed: () async {
-                              final repo = ref.read(financeRepositoryProvider);
-                              await repo?.markAsPaid(item.id);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(isIncome ? 'Income marked as received!' : 'Expense marked as paid!'),
-                                    backgroundColor: AppColors.success,
-                                    duration: const Duration(seconds: 2),
-                                  ),
-                                );
-                              }
-                            },
-                          ),
-                        if (item.invoiceUrl != null && item.invoiceUrl!.isNotEmpty) ...[
-                          const SizedBox(width: 6),
-                          TextButton.icon(
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            icon: const Icon(Icons.open_in_new, size: 12),
-                            label: const Text('View PDF', style: TextStyle(fontSize: 11)),
-                            onPressed: () async {
-                              final uri = Uri.tryParse(item.invoiceUrl!);
-                              if (uri != null) {
-                                await launchUrl(uri, mode: LaunchMode.externalApplication);
-                              }
-                            },
-                          ),
-                        ],
-                      ],
-                    ),
+                    if (item.invoiceStatus != null) _buildStatusBadge(context, item),
+                    if (item.invoiceNumber != null && item.invoiceNumber!.isNotEmpty) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      Flexible(
+                        child: Text(
+                          item.invoiceNumber!,
+                          style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+              if (isPending || hasUrl) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: AppSpacing.sm,
+                  children: [
+                    if (isPending)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: isIncome ? AppColors.warning : AppColors.invoiceColor,
+                        ),
+                        icon: const Icon(Icons.check_circle_outline, size: 18),
+                        label: Text(isIncome ? 'Mark Received' : 'Mark Paid'),
+                        onPressed: () async {
+                          final repo = ref.read(financeRepositoryProvider);
+                          await repo?.markAsPaid(item.id);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(isIncome ? 'Income marked as received!' : 'Expense marked as paid!'),
+                                backgroundColor: AppColors.success,
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    if (hasUrl)
+                      TextButton.icon(
+                        icon: const Icon(Icons.open_in_new, size: 16),
+                        label: const Text('View PDF'),
+                        onPressed: () async {
+                          final uri = Uri.tryParse(item.invoiceUrl!);
+                          if (uri != null) {
+                            await launchUrl(uri, mode: LaunchMode.externalApplication);
+                          }
+                        },
+                      ),
                   ],
                 ),
               ],
               if (item.notes != null && item.notes!.isNotEmpty) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   item.notes!,
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 11, fontStyle: FontStyle.italic),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textMuted,
+                    fontStyle: FontStyle.italic,
+                  ),
                 ),
               ],
             ],
@@ -613,34 +527,16 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         badgeIcon = Icons.check_circle;
       } else {
         label = 'NEED TO PAY';
-        badgeColor = const Color(0xFFF97316);
+        badgeColor = AppColors.invoiceColor;
         badgeIcon = Icons.error_outline;
       }
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: badgeColor.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: badgeColor.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(badgeIcon, size: 11, color: badgeColor),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              color: badgeColor,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.3,
-            ),
-          ),
-        ],
-      ),
+    return AppBadge(
+      label: label,
+      color: badgeColor,
+      icon: badgeIcon,
+      compact: true,
     );
   }
 
@@ -652,36 +548,46 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       return;
     }
 
-    // Show quick progress dialog
+    // Show quick progress dialog. The dialog is back-button dismissible;
+    // track its own context so we never pop an unrelated route if the user
+    // dismissed it while the export was running.
+    BuildContext? dialogContext;
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => const Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(width: 20),
-                Text('Generating ATO Tax Export for Excel...'),
-              ],
+      builder: (dCtx) {
+        dialogContext = dCtx;
+        return const Center(
+          child: Card(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(width: 20),
+                  Text('Generating ATO Tax Export for Excel...'),
+                ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
 
     try {
       final summary = await TaxExportService.generateTaxExport(records);
+      if (dialogContext != null && dialogContext!.mounted) {
+        Navigator.pop(dialogContext!); // Close the progress dialog only.
+      }
       if (context.mounted) {
-        Navigator.pop(context); // Close dialog
         _showTaxExportSheet(context, summary);
       }
     } catch (e) {
+      if (dialogContext != null && dialogContext!.mounted) {
+        Navigator.pop(dialogContext!);
+      }
       if (context.mounted) {
-        Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error generating tax export: $e')),
         );
@@ -721,55 +627,34 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                 // Header Badge & Title
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.success.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.verified, size: 13, color: AppColors.success),
-                          SizedBox(width: 4),
-                          Text(
-                            'ATO Tax Compliant',
-                            style: TextStyle(
-                              color: AppColors.success,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
+                    const AppBadge(
+                      label: 'ATO Tax Compliant',
+                      color: AppColors.success,
+                      icon: Icons.verified,
                     ),
                     const Spacer(),
                     IconButton(
-                      icon: const Icon(Icons.close, size: 20, color: AppColors.textMuted),
+                      icon: const Icon(Icons.close, size: 22),
+                      tooltip: 'Close',
                       onPressed: () => Navigator.pop(sheetContext),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                const Text(
+                const SizedBox(height: AppSpacing.sm),
+                Text(
                   'Tax Year Treasury Export (.CSV)',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
+                  style: Theme.of(sheetContext).textTheme.headlineSmall,
                 ),
-                const SizedBox(height: 4),
-                const Text(
+                const SizedBox(height: AppSpacing.xs),
+                Text(
                   'Full ledger formatted for Microsoft Excel, Google Sheets, or accountant tax filing.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  style: Theme.of(sheetContext).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpacing.xl),
 
                 // Metrics Grid
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceLight,
                     borderRadius: BorderRadius.circular(12),
@@ -825,67 +710,36 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
 
                 // Category Deductions preview
                 if (summary.categoryBreakdown.isNotEmpty) ...[
-                  const Text(
+                  Text(
                     'DEDUCTIONS BY CATEGORY',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.8,
-                      color: AppColors.textMuted,
-                    ),
+                    style: Theme.of(sheetContext).textTheme.labelSmall,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
                     children: summary.categoryBreakdown.entries.map((e) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceLight,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Text(
-                          '${e.key}: ${currencyFormat.format(e.value)}',
-                          style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                        ),
+                      return AppBadge(
+                        label: '${e.key}: ${currencyFormat.format(e.value)}',
+                        color: AppColors.secondary,
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.xl),
                 ],
 
                 // Action Buttons
                 ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  icon: const Icon(Icons.share, size: 18),
-                  label: const Text(
-                    'Open / Share in Microsoft Excel',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
+                  icon: const Icon(Icons.share_outlined, size: 18),
+                  label: const Text('Open / Share in Microsoft Excel'),
                   onPressed: () {
                     TaxExportService.shareFile(summary.filePath);
                   },
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textPrimary,
-                    side: const BorderSide(color: AppColors.border),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  icon: const Icon(Icons.copy, size: 18),
-                  label: const Text(
-                    'Copy CSV to Clipboard',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                  ),
+                  icon: const Icon(Icons.copy_outlined, size: 18),
+                  label: const Text('Copy CSV to Clipboard'),
                   onPressed: () {
                     TaxExportService.copyToClipboard(summary.csvContent);
                     Navigator.pop(sheetContext);
@@ -906,17 +760,20 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   }
 
   Widget _buildExportMetric(String label, String value, Color color) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
           label.toUpperCase(),
-          style: const TextStyle(fontSize: 10, color: AppColors.textMuted, fontWeight: FontWeight.w600),
+          style: theme.textTheme.labelSmall,
+          textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: AppSpacing.xs),
         Text(
           value,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color),
+          style: theme.textTheme.titleMedium?.copyWith(color: color, fontWeight: FontWeight.w700),
+          textAlign: TextAlign.center,
         ),
       ],
     );

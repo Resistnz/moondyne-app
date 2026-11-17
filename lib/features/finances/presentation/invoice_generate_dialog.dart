@@ -6,8 +6,17 @@ import 'package:uuid/uuid.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
+import '../../settings/presentation/band_profile_page.dart';
+import '../../settings/presentation/invoice_settings_page.dart';
 import '../services/invoice_pdf_service.dart';
 
+/// One-tap ATO tax invoice generation.
+///
+/// Opens full-screen on phones (every field gets the full screen width) and
+/// as a centred dialog on wide layouts. Band identity and bank details are
+/// read from Settings — the single place they are edited.
 class InvoiceGenerateDialog extends ConsumerStatefulWidget {
   final String? initialRecipient;
   final String? initialDescription;
@@ -34,9 +43,11 @@ class InvoiceGenerateDialog extends ConsumerStatefulWidget {
     String? initialGigId,
     DateTime? initialDate,
   }) {
-    return showDialog<InvoiceData>(
+    return AppFormRoute.show<InvoiceData>(
       context: context,
-      builder: (ctx) => InvoiceGenerateDialog(
+      title: 'Generate Tax Invoice',
+      subtitle: 'Builds an ATO-compliant PDF, logs it as pending income and auto-increments the invoice number.',
+      child: InvoiceGenerateDialog(
         initialRecipient: initialRecipient,
         initialDescription: initialDescription,
         initialAmount: initialAmount,
@@ -53,8 +64,6 @@ class InvoiceGenerateDialog extends ConsumerStatefulWidget {
 class _InvoiceGenerateDialogState extends ConsumerState<InvoiceGenerateDialog> {
   final _formKey = GlobalKey<FormState>();
 
-  late TextEditingController _bandNameController;
-  late TextEditingController _abnController;
   late TextEditingController _invoiceNumController;
   late TextEditingController _recipientController;
   late TextEditingController _descriptionController;
@@ -65,6 +74,9 @@ class _InvoiceGenerateDialogState extends ConsumerState<InvoiceGenerateDialog> {
   late DateTime _dueDate;
   bool _isLoading = true;
   bool _isGenerating = false;
+
+  String _bandName = '';
+  String _abn = '';
   String _bankDetailsSummary = '';
 
   @override
@@ -73,8 +85,6 @@ class _InvoiceGenerateDialogState extends ConsumerState<InvoiceGenerateDialog> {
     _issueDate = widget.initialDate ?? DateTime.now();
     _dueDate = _issueDate.add(const Duration(days: 7));
 
-    _bandNameController = TextEditingController();
-    _abnController = TextEditingController();
     _invoiceNumController = TextEditingController();
     _recipientController = TextEditingController(text: widget.initialRecipient ?? '');
     _descriptionController = TextEditingController(
@@ -98,15 +108,19 @@ class _InvoiceGenerateDialogState extends ConsumerState<InvoiceGenerateDialog> {
     final prefix = await storage.getInvoicePrefix();
     final nextNum = await storage.getInvoiceNextNumber();
     final bankName = await storage.getInvoiceBankName();
+    final accountName = await storage.getInvoiceAccountName();
     final bsb = await storage.getInvoiceBsb();
     final acc = await storage.getInvoiceAccountNumber();
 
     if (mounted) {
       setState(() {
-        _bandNameController.text = bandName;
-        _abnController.text = abn;
-        _invoiceNumController.text = '$prefix$nextNum';
-        _bankDetailsSummary = '$bankName • BSB: $bsb • Acc: $acc';
+        _bandName = bandName;
+        _abn = abn;
+        // Only prefill the invoice number if the user hasn't typed one yet.
+        if (_invoiceNumController.text.isEmpty) {
+          _invoiceNumController.text = '$prefix$nextNum';
+        }
+        _bankDetailsSummary = '$bankName • $accountName\nBSB $bsb • Account $acc';
         _isLoading = false;
       });
     }
@@ -114,8 +128,6 @@ class _InvoiceGenerateDialogState extends ConsumerState<InvoiceGenerateDialog> {
 
   @override
   void dispose() {
-    _bandNameController.dispose();
-    _abnController.dispose();
     _invoiceNumController.dispose();
     _recipientController.dispose();
     _descriptionController.dispose();
@@ -124,18 +136,20 @@ class _InvoiceGenerateDialogState extends ConsumerState<InvoiceGenerateDialog> {
     super.dispose();
   }
 
+  Future<void> _openSettings(Widget page) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    await _loadStoredDefaults();
+  }
+
   Future<void> _handleGenerate() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isGenerating = true);
+    final messenger = ScaffoldMessenger.of(context);
 
     try {
       final storage = ref.read(secureStorageProvider);
       final pdfService = InvoicePdfService(storage);
-
-      // Save persistent band name & ABN settings if edited
-      await storage.setInvoiceBandName(_bandNameController.text.trim());
-      await storage.setInvoiceBandAbn(_abnController.text.trim());
 
       final amount = double.tryParse(_amountController.text.trim()) ?? 600.0;
       final invoiceNum = _invoiceNumController.text.trim();
@@ -151,8 +165,8 @@ class _InvoiceGenerateDialogState extends ConsumerState<InvoiceGenerateDialog> {
 
       final invoiceData = InvoiceData(
         invoiceNumber: invoiceNum,
-        bandName: _bandNameController.text.trim(),
-        bandAbn: _abnController.text.trim(),
+        bandName: _bandName,
+        bandAbn: _abn,
         recipientName: recipient.isNotEmpty ? recipient : 'Venue Client',
         issueDate: _issueDate,
         dueDate: _dueDate,
@@ -171,7 +185,7 @@ class _InvoiceGenerateDialogState extends ConsumerState<InvoiceGenerateDialog> {
       final pdfFile = await pdfService.generateInvoicePdf(invoiceData);
 
       // 2. Automatically increment invoice number in persistent settings
-      await storage.incrementInvoiceNextNumber();
+      final nextNumber = await storage.incrementInvoiceNextNumber();
 
       // 3. Save to local SQLite Finances ledger as pending invoice
       final db = ref.read(databaseProvider).value;
@@ -204,10 +218,9 @@ class _InvoiceGenerateDialogState extends ConsumerState<InvoiceGenerateDialog> {
         setState(() => _isGenerating = false);
         Navigator.pop(context, invoiceData);
 
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
-            content: Text('Tax Invoice $invoiceNum generated! Next #: ${await storage.getInvoiceNextNumber()}'),
-            backgroundColor: AppColors.success,
+            content: Text('Tax Invoice $invoiceNum generated — next number is $nextNumber.'),
             duration: const Duration(seconds: 3),
           ),
         );
@@ -218,11 +231,8 @@ class _InvoiceGenerateDialogState extends ConsumerState<InvoiceGenerateDialog> {
     } catch (e) {
       if (mounted) {
         setState(() => _isGenerating = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error generating invoice: $e'),
-            backgroundColor: AppColors.error,
-          ),
+        messenger.showSnackBar(
+          SnackBar(content: Text('Error generating invoice: $e')),
         );
       }
     }
@@ -231,258 +241,180 @@ class _InvoiceGenerateDialogState extends ConsumerState<InvoiceGenerateDialog> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return const Dialog(
-        backgroundColor: AppColors.surface,
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(color: AppColors.primary),
-              SizedBox(height: 16),
-              Text('Loading invoice settings...', style: TextStyle(color: AppColors.textSecondary)),
-            ],
-          ),
+      return const Padding(
+        padding: EdgeInsets.all(AppSpacing.xxl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: AppSpacing.lg),
+            Text('Loading invoice settings…', style: TextStyle(color: AppColors.textSecondary)),
+          ],
         ),
       );
     }
 
-    return Dialog(
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 520),
-        padding: const EdgeInsets.all(20),
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    final wide = !isCompactWidth(context);
+
+    return Form(
+      key: _formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Band identity — read-only summary, edited in Settings.
+          SettingsSummaryCard(
+            icon: Icons.badge_outlined,
+            title: 'Billed from',
+            value: '$_bandName • ABN $_abn',
+            onEdit: () => _openSettings(const BandProfilePage()),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // Invoice number & amount
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: const [
-                        Icon(Icons.picture_as_pdf, color: AppColors.primary, size: 22),
-                        SizedBox(width: 10),
-                        Text(
-                          'Generate Tax Invoice PDF',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                        ),
-                      ],
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, color: AppColors.textMuted),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Auto-increments invoice number and builds ATO-compliant PDF Tax Invoice ready for instant sharing.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                ),
-                const SizedBox(height: 16),
-
-                // Band & ABN Row (Persistent Settings)
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: _bandNameController,
-                        decoration: const InputDecoration(
-                          labelText: 'Band Name',
-                          prefixIcon: Icon(Icons.business, size: 18),
-                        ),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter band name' : null,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: _abnController,
-                        decoration: const InputDecoration(
-                          labelText: 'ABN',
-                          prefixIcon: Icon(Icons.badge, size: 18),
-                        ),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter ABN' : null,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Invoice Number & Amount Row
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: _invoiceNumController,
-                        decoration: const InputDecoration(
-                          labelText: 'Invoice # (Autoincrement)',
-                          prefixIcon: Icon(Icons.tag, size: 18),
-                        ),
-                        validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter invoice #' : null,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 3,
-                      child: TextFormField(
-                        controller: _amountController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(
-                          labelText: 'Amount (AUD)',
-                          prefixText: '\$ ',
-                        ),
-                        validator: (v) => (double.tryParse(v ?? '') == null) ? 'Enter valid amount' : null,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Recipient / Venue Name
-                TextFormField(
-                  controller: _recipientController,
-                  decoration: const InputDecoration(
-                    labelText: 'Bill To (Venue / Client Name)',
-                    prefixIcon: Icon(Icons.store, size: 18),
-                    hintText: 'e.g. The Bird, Rosemount Hotel',
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter venue or client name' : null,
-                ),
-                const SizedBox(height: 12),
-
-                // Description (Only thing needed to be changed!)
-                TextFormField(
-                  controller: _descriptionController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Service Description',
-                    hintText: 'e.g. Live Musical Performance at The Bird',
-                    prefixIcon: Icon(Icons.edit_note, size: 18),
-                    helperText: 'Default text prefilled. Only change if needed.',
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter description' : null,
-                ),
-                const SizedBox(height: 12),
-
-                // Dates Row (Issue Date & Due Date)
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: _issueDate,
-                            firstDate: DateTime(2024),
-                            lastDate: DateTime(2030),
-                          );
-                          if (picked != null) {
-                            setState(() {
-                              _issueDate = picked;
-                              _dueDate = picked.add(const Duration(days: 7));
-                            });
-                          }
-                        },
-                        child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Issue Date',
-                            suffixIcon: Icon(Icons.calendar_today, size: 16),
-                          ),
-                          child: Text(DateFormat('d MMM yyyy').format(_issueDate), style: const TextStyle(fontSize: 13)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: _dueDate,
-                            firstDate: _issueDate,
-                            lastDate: DateTime(2030),
-                          );
-                          if (picked != null) setState(() => _dueDate = picked);
-                        },
-                        child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Due Date (Net 7)',
-                            suffixIcon: Icon(Icons.event_available, size: 16),
-                          ),
-                          child: Text(DateFormat('d MMM yyyy').format(_dueDate), style: const TextStyle(fontSize: 13)),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // EFT Bank details notice
-                if (_bankDetailsSummary.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceLight,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.account_balance, size: 16, color: AppColors.primary),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _bankDetailsSummary,
-                            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                const SizedBox(height: 20),
-
-                // Action Buttons
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: _isGenerating ? null : () => Navigator.pop(context),
-                      child: const Text('Cancel'),
-                    ),
-                    const SizedBox(width: 10),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      ),
-                      onPressed: _isGenerating ? null : _handleGenerate,
-                      icon: _isGenerating
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Icon(Icons.picture_as_pdf, size: 18),
-                      label: Text(_isGenerating ? 'Generating PDF...' : 'Generate & Share PDF'),
-                    ),
-                  ],
-                ),
+                Expanded(child: _invoiceNumberField()),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(child: _amountField()),
               ],
+            )
+          else ...[
+            _invoiceNumberField(),
+            const SizedBox(height: AppSpacing.lg),
+            _amountField(),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+
+          // Recipient / venue
+          TextFormField(
+            controller: _recipientController,
+            decoration: const InputDecoration(
+              labelText: 'Bill to (venue / client)',
+              hintText: 'e.g. The Bird, Rosemount Hotel',
+            ),
+            textCapitalization: TextCapitalization.words,
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter a venue or client name' : null,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // Service description
+          TextFormField(
+            controller: _descriptionController,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Service description',
+              hintText: 'e.g. Live Musical Performance at The Bird',
+              helperText: 'Prefilled — only change it if needed.',
+            ),
+            validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter a description' : null,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // Dates
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _dateField(issue: true)),
+                const SizedBox(width: AppSpacing.lg),
+                Expanded(child: _dateField(issue: false)),
+              ],
+            )
+          else ...[
+            _dateField(issue: true),
+            const SizedBox(height: AppSpacing.lg),
+            _dateField(issue: false),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+
+          // Optional notes
+          TextFormField(
+            controller: _notesController,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Notes (optional)',
+              hintText: 'Anything extra to print on the invoice',
             ),
           ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // EFT payment details — read-only summary, edited in Settings.
+          SettingsSummaryCard(
+            icon: Icons.account_balance_outlined,
+            title: 'Payment to',
+            value: _bankDetailsSummary,
+            onEdit: () => _openSettings(const InvoiceSettingsPage()),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+
+          FormActions(
+            primaryLabel: 'Generate & Share PDF',
+            primaryIcon: Icons.picture_as_pdf_outlined,
+            busy: _isGenerating,
+            busyLabel: 'Generating PDF…',
+            onPrimary: _handleGenerate,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _invoiceNumberField() {
+    return TextFormField(
+      controller: _invoiceNumController,
+      decoration: const InputDecoration(
+        labelText: 'Invoice number',
+        helperText: 'Auto-increments after each invoice.',
+      ),
+      validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter an invoice number' : null,
+    );
+  }
+
+  Widget _amountField() {
+    return TextFormField(
+      controller: _amountController,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: const InputDecoration(
+        labelText: 'Amount (AUD)',
+        prefixText: '\$ ',
+      ),
+      validator: (v) => (double.tryParse(v?.trim() ?? '') == null) ? 'Enter a valid amount' : null,
+    );
+  }
+
+  Widget _dateField({required bool issue}) {
+    final date = issue ? _issueDate : _dueDate;
+    return InkWell(
+      borderRadius: AppRadius.field,
+      onTap: () async {
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: date,
+          firstDate: issue ? DateTime(2024) : _issueDate,
+          lastDate: DateTime(2030),
+        );
+        if (picked != null) {
+          setState(() {
+            if (issue) {
+              _issueDate = picked;
+              _dueDate = picked.add(const Duration(days: 7));
+            } else {
+              _dueDate = picked;
+            }
+          });
+        }
+      },
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: issue ? 'Issue date' : 'Due date (Net 7)',
+          suffixIcon: Icon(issue ? Icons.calendar_today : Icons.event_available, size: 18),
+        ),
+        child: Text(
+          DateFormat('EEE, d MMM yyyy').format(date),
+          style: Theme.of(context).textTheme.bodyMedium,
         ),
       ),
     );

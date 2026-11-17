@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 import 'task_edit_dialog.dart';
 
 class TaskBoardScreen extends ConsumerStatefulWidget {
@@ -24,27 +26,23 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const DrawerMenuButton(),
         title: const Text('Tasks'),
         actions: [
           IconButton(
             tooltip: 'New Action Required Alert',
             icon: const Icon(Icons.bolt, color: AppColors.error),
             onPressed: () {
-              showDialog(
-                context: context,
-                builder: (_) => const TaskEditDialog(isActionRequiredDefault: true),
-              );
+              TaskEditDialog.show(context, isActionRequiredDefault: true);
             },
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          showDialog(
-            context: context,
-            builder: (_) => TaskEditDialog(
-              defaultStatus: _selectedStatus != 'all' ? _selectedStatus : 'todo',
-            ),
+          TaskEditDialog.show(
+            context,
+            defaultStatus: _selectedStatus != 'all' ? _selectedStatus : 'todo',
           );
         },
         child: const Icon(Icons.add, size: 24),
@@ -54,15 +52,15 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
         children: [
           // 1. Status Filter Pills
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.sm, AppSpacing.screen, AppSpacing.sm),
             child: Row(
               children: [
                 _buildStatusPill('All', 'all'),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.sm),
                 _buildStatusPill('To Do', 'todo'),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.sm),
                 _buildStatusPill('In Progress', 'in_progress'),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.sm),
                 _buildStatusPill('Done', 'done'),
               ],
             ),
@@ -73,16 +71,16 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
             data: (members) {
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen, vertical: AppSpacing.xs),
                 child: Row(
                   children: [
                     _buildMemberChip('All', null, null),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.sm),
                     _buildMemberChip('Whole Band', 'Whole Band', AppColors.secondary, icon: Icons.groups),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.sm),
                     ...members.map((m) {
                       return Padding(
-                        padding: const EdgeInsets.only(right: 6),
+                        padding: const EdgeInsets.only(right: AppSpacing.sm),
                         child: _buildMemberChip(m.name, m.name, Color(m.avatarColorValue)),
                       );
                     }),
@@ -93,7 +91,7 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
             loading: () => const SizedBox.shrink(),
             error: (_, _) => const SizedBox.shrink(),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.sm),
 
           // 3. Task List (Active Tasks First, Completed Tasks at Bottom)
           Expanded(
@@ -136,19 +134,10 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
 
                 if (filtered.isEmpty) {
                   return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.check_circle_outline, size: 40, color: AppColors.textMuted),
-                          SizedBox(height: 10),
-                          Text(
-                            'No Tasks',
-                            style: TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
+                    child: EmptyState(
+                      icon: Icons.check_circle_outline,
+                      title: 'No Tasks',
+                      message: 'Nothing matches the current filters. Add a task with the + button.',
                     ),
                   );
                 }
@@ -157,26 +146,21 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                 final activeCount = filtered.where((t) => t.status != 'done').length;
 
                 return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.xs, AppSpacing.screen, 96),
                   itemCount: filtered.length + (_selectedStatus == 'all' && activeCount > 0 && activeCount < filtered.length ? 1 : 0),
                   itemBuilder: (context, idx) {
                     if (_selectedStatus == 'all' && activeCount > 0 && activeCount < filtered.length) {
                       if (idx == activeCount) {
                         return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                           child: Row(
                             children: [
                               const Expanded(child: Divider(color: AppColors.border)),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                                 child: Text(
                                   'COMPLETED (${filtered.length - activeCount})',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textMuted,
-                                    letterSpacing: 0.8,
-                                  ),
+                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 0.8),
                                 ),
                               ),
                               const Expanded(child: Divider(color: AppColors.border)),
@@ -206,21 +190,24 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     return Expanded(
       child: InkWell(
         onTap: () => setState(() => _selectedStatus = value),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 7),
+          constraints: const BoxConstraints(minHeight: kMinTouchTarget),
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.md, horizontal: AppSpacing.xs),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.primary.withValues(alpha: 0.18) : AppColors.surface,
-            borderRadius: BorderRadius.circular(8),
+            color: isSelected ? AppColors.primary.withValues(alpha: 0.16) : AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
             border: Border.all(color: isSelected ? AppColors.primary : AppColors.border),
           ),
           alignment: Alignment.center,
           child: Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: isSelected ? AppColors.primaryLight : AppColors.textMuted,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              fontSize: 11,
+              color: isSelected ? AppColors.primaryLight : AppColors.textSecondary,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 13,
             ),
           ),
         ),
@@ -234,24 +221,24 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
       selected: isSelected,
       showCheckmark: false,
       avatar: icon != null
-          ? Icon(icon, size: 13, color: isSelected ? Colors.white : (color ?? AppColors.textSecondary))
+          ? Icon(icon, size: 16, color: isSelected ? (color ?? AppColors.primaryLight) : (color ?? AppColors.textSecondary))
           : (color != null
               ? CircleAvatar(
-                  radius: 7,
+                  radius: 9,
                   backgroundColor: color,
-                  child: Text(label[0], style: const TextStyle(fontSize: 8, color: Colors.white, fontWeight: FontWeight.bold)),
+                  child: Text(label[0], style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold)),
                 )
               : null),
       label: Text(label),
       labelStyle: TextStyle(
-        fontSize: 11,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-        color: isSelected ? Colors.white : AppColors.textSecondary,
+        fontSize: 13,
+        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+        color: isSelected ? (color ?? AppColors.primaryLight) : AppColors.textSecondary,
       ),
       backgroundColor: AppColors.surface,
-      selectedColor: color != null ? color.withValues(alpha: 0.25) : AppColors.primary.withValues(alpha: 0.25),
+      selectedColor: (color ?? AppColors.primary).withValues(alpha: 0.16),
       side: BorderSide(color: isSelected ? (color ?? AppColors.primary) : AppColors.border),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
       onSelected: (_) {
         setState(() => _selectedMember = isSelected ? null : memberName);
       },
@@ -261,62 +248,66 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
   Widget _buildTaskCard(BuildContext context, Task task) {
     final isDone = task.status == 'done';
     final isHighOrUrgent = !isDone && (task.priority.toLowerCase() == 'urgent' || task.priority.toLowerCase() == 'high');
+    final textTheme = Theme.of(context).textTheme;
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 6),
-      color: isHighOrUrgent ? AppColors.error.withValues(alpha: 0.08) : AppColors.surface,
+      margin: const EdgeInsets.only(bottom: AppSpacing.cardGap),
+      color: isHighOrUrgent ? AppColors.error.withValues(alpha: 0.12) : AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AppRadius.card,
         side: BorderSide(
           color: isDone
               ? AppColors.border.withValues(alpha: 0.4)
               : isHighOrUrgent
                   ? AppColors.error
                   : AppColors.border,
-          width: isHighOrUrgent ? 1.5 : 1,
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AppRadius.card,
         onTap: () {
-          showDialog(
-            context: context,
-            builder: (_) => TaskEditDialog(existingTask: task),
-          );
+          TaskEditDialog.show(context, existingTask: task);
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Checkbox Toggle
+              // Checkbox Toggle (44px touch target)
               GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () async {
                   final repo = ref.read(taskRepositoryProvider);
                   final newStatus = isDone ? 'todo' : 'done';
                   await repo?.updateTaskStatus(task.id, newStatus);
                 },
-                child: Container(
-                  margin: const EdgeInsets.only(right: 10),
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isDone ? AppColors.success : Colors.transparent,
-                    border: Border.all(
-                      color: isDone
-                          ? AppColors.success
-                          : isHighOrUrgent
-                              ? AppColors.error
-                              : AppColors.textMuted,
-                      width: 1.8,
+                child: SizedBox(
+                  width: kMinTouchTarget,
+                  height: kMinTouchTarget,
+                  child: Center(
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isDone ? AppColors.success : Colors.transparent,
+                        border: Border.all(
+                          color: isDone
+                              ? AppColors.success
+                              : isHighOrUrgent
+                                  ? AppColors.error
+                                  : AppColors.textMuted,
+                          width: 1.8,
+                        ),
+                      ),
+                      child: isDone
+                          ? const Icon(Icons.check, size: 14, color: Colors.white)
+                          : null,
                     ),
                   ),
-                  child: isDone
-                      ? const Icon(Icons.check, size: 13, color: Colors.white)
-                      : null,
                 ),
               ),
+              const SizedBox(width: AppSpacing.xs),
 
               // Title and badges
               Expanded(
@@ -325,17 +316,16 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                   children: [
                     Text(
                       task.title,
-                      style: TextStyle(
-                        fontSize: 14,
+                      style: textTheme.bodyLarge?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: isDone ? AppColors.textMuted : AppColors.textPrimary,
                         decoration: isDone ? TextDecoration.lineThrough : null,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.sm),
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (task.assignedTo != null && task.assignedTo!.isNotEmpty)
@@ -348,7 +338,8 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 16, color: AppColors.textMuted),
+              const SizedBox(width: AppSpacing.xs),
+              const Icon(Icons.chevron_right, size: 20, color: AppColors.textMuted),
             ],
           ),
         ),
@@ -362,24 +353,11 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
     final isWholeBand = lower.contains('whole band') || lower == 'band' || lower == 'all';
 
     if (isWholeBand) {
-      color = AppColors.secondary;
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.groups, size: 11, color: color),
-            const SizedBox(width: 4),
-            Text(
-              'Whole Band',
-              style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
+      return const AppBadge(
+        label: 'Whole Band',
+        color: AppColors.secondary,
+        icon: Icons.groups,
+        compact: true,
       );
     }
 
@@ -395,33 +373,11 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
       color = AppColors.memberRhys;
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          CircleAvatar(
-            radius: 4,
-            backgroundColor: color,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            name,
-            style: TextStyle(fontSize: 10, color: color, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
+    return AppBadge(label: name, color: color, compact: true);
   }
 
   Widget _buildPriorityChip(String priority) {
     Color color;
-    final isHighOrUrgent = priority.toLowerCase() == 'urgent' || priority.toLowerCase() == 'high';
-
     switch (priority.toLowerCase()) {
       case 'urgent':
       case 'high':
@@ -434,17 +390,10 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
         color = AppColors.textMuted;
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: isHighOrUrgent ? 0.18 : 0.12),
-        borderRadius: BorderRadius.circular(4),
-        border: isHighOrUrgent ? Border.all(color: AppColors.error.withValues(alpha: 0.6), width: 0.8) : null,
-      ),
-      child: Text(
-        priority.toUpperCase(),
-        style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: color, letterSpacing: 0.3),
-      ),
+    return AppBadge(
+      label: priority.toUpperCase(),
+      color: color,
+      compact: true,
     );
   }
 
@@ -466,20 +415,11 @@ class _TaskBoardScreenState extends ConsumerState<TaskBoardScreen> {
 
     final color = isOverdue ? AppColors.error : AppColors.textMuted;
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.calendar_today, size: 10, color: color),
-        const SizedBox(width: 3),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 10,
-            color: color,
-            fontWeight: isOverdue ? FontWeight.bold : FontWeight.w500,
-          ),
-        ),
-      ],
+    return AppBadge(
+      label: text,
+      color: color,
+      icon: Icons.calendar_today,
+      compact: true,
     );
   }
 }

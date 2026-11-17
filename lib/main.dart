@@ -66,6 +66,23 @@ class _MoondyneBandAppState extends ConsumerState<MoondyneBandApp> {
     await sync?.connectWebSocket();
     // Auto-pull live records from Moondyne sync server by default always
     await sync?.syncNow();
+
+    // Detect new Dropbox demos in the background (no-op until connected).
+    _scanDropboxDemos();
+  }
+
+  Future<void> _scanDropboxDemos() async {
+    // Give the encrypted database a moment to finish opening.
+    await Future.delayed(const Duration(seconds: 4));
+    if (!mounted) return;
+    final repo = ref.read(demoRepositoryProvider);
+    final dropbox = ref.read(dropboxServiceProvider);
+    if (repo == null || !await dropbox.isConfigured) return;
+    try {
+      await repo.importFromDropbox(dropbox);
+    } catch (_) {
+      // Invalid token / offline — the Demos tab surfaces the connect state.
+    }
   }
 
   @override

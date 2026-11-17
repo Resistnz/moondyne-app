@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 
 enum TreasuryChartType {
   balanceOverTime,
@@ -32,88 +34,67 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
       return const SizedBox.shrink();
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header with chart mode toggle & collapse button
-            Row(
+    return AppSection(
+      title: 'Trends',
+      icon: Icons.insights,
+      iconColor: AppColors.secondary,
+      trailing: IconButton(
+        icon: Icon(
+          _isCollapsed ? Icons.expand_more : Icons.expand_less,
+          size: 22,
+          color: AppColors.textMuted,
+        ),
+        tooltip: _isCollapsed ? 'Show Graph' : 'Hide Graph',
+        onPressed: () {
+          setState(() {
+            _isCollapsed = !_isCollapsed;
+          });
+        },
+      ),
+      child: _isCollapsed
+          ? const SizedBox.shrink()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.insights, size: 18, color: AppColors.secondary),
-                const SizedBox(width: 8),
-                const Text(
-                  'TRENDS',
-                  style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
-                  ),
+                // Segmented Chart Switcher
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildChartTypeChip(
+                        title: 'Balance',
+                        icon: Icons.show_chart,
+                        type: TreasuryChartType.balanceOverTime,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: _buildChartTypeChip(
+                        title: 'Cash Flow',
+                        icon: Icons.bar_chart,
+                        type: TreasuryChartType.monthlyCashFlow,
+                      ),
+                    ),
+                  ],
                 ),
-                const Spacer(),
-                IconButton(
-                  icon: Icon(
-                    _isCollapsed ? Icons.expand_more : Icons.expand_less,
-                    size: 20,
-                    color: AppColors.textMuted,
-                  ),
-                  tooltip: _isCollapsed ? 'Show Graph' : 'Hide Graph',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () {
-                    setState(() {
-                      _isCollapsed = !_isCollapsed;
-                    });
-                  },
+
+                const SizedBox(height: AppSpacing.xl),
+
+                // Chart Container
+                SizedBox(
+                  height: 240,
+                  child: _selectedChart == TreasuryChartType.balanceOverTime
+                      ? _buildBalanceLineChart()
+                      : _buildMonthlyBarChart(),
                 ),
+
+                const SizedBox(height: AppSpacing.md),
+                const Divider(color: AppColors.border, height: 1),
+                const SizedBox(height: AppSpacing.md),
+
+                // Chart Legend / Key Metrics
+                _buildChartLegend(),
               ],
             ),
-
-            if (!_isCollapsed) ...[
-              const SizedBox(height: 12),
-
-              // Segmented Chart Switcher
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildChartTypeChip(
-                      title: 'Balance',
-                      icon: Icons.show_chart,
-                      type: TreasuryChartType.balanceOverTime,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _buildChartTypeChip(
-                      title: 'Cash Flow',
-                      icon: Icons.bar_chart,
-                      type: TreasuryChartType.monthlyCashFlow,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 18),
-
-              // Chart Container
-              SizedBox(
-                height: 220,
-                child: _selectedChart == TreasuryChartType.balanceOverTime
-                    ? _buildBalanceLineChart()
-                    : _buildMonthlyBarChart(),
-              ),
-
-              const SizedBox(height: 12),
-              const Divider(color: AppColors.border, height: 1),
-              const SizedBox(height: 10),
-
-              // Chart Legend / Key Metrics
-              _buildChartLegend(),
-            ],
-          ],
-        ),
-      ),
     );
   }
 
@@ -124,13 +105,13 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
   }) {
     final isSelected = _selectedChart == type;
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       onTap: () => setState(() => _selectedChart = type),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md, horizontal: AppSpacing.md),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary.withValues(alpha: 0.18) : AppColors.surfaceLight,
-          borderRadius: BorderRadius.circular(8),
+          color: isSelected ? AppColors.primary.withValues(alpha: 0.16) : AppColors.surfaceLight,
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(
             color: isSelected ? AppColors.primary : AppColors.border,
             width: isSelected ? 1.5 : 1.0,
@@ -141,19 +122,18 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
           children: [
             Icon(
               icon,
-              size: 15,
+              size: 18,
               color: isSelected ? AppColors.primary : AppColors.textMuted,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.sm),
             Flexible(
               child: Text(
                 title,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected ? AppColors.textPrimary : AppColors.textSecondary,
-                ),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                      color: isSelected ? AppColors.textPrimary : AppColors.textSecondary,
+                    ),
               ),
             ),
           ],
@@ -197,8 +177,12 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
     }
 
     if (spots.length < 2) {
-      return const Center(
-        child: Text('Not enough transaction history to render trend line.', style: TextStyle(color: AppColors.textMuted)),
+      return Center(
+        child: Text(
+          'Not enough transaction history to render trend line.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       );
     }
 
@@ -231,13 +215,13 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 42,
+              reservedSize: 46,
               interval: max(200.0, ((paddedMaxY - paddedMinY) / 4).roundToDouble()),
               getTitlesWidget: (value, meta) {
                 if (value == meta.min || value == meta.max) return const SizedBox.shrink();
                 return Text(
                   '\$${value >= 1000 ? '${(value / 1000).toStringAsFixed(1)}k' : value.toInt()}',
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
                 );
               },
             ),
@@ -245,7 +229,7 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 22,
+              reservedSize: 26,
               interval: max(1.0, (spots.length / 4).floorToDouble()),
               getTitlesWidget: (value, meta) {
                 final idx = value.toInt();
@@ -254,7 +238,7 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       DateFormat('MMM d').format(dates[idx]),
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+                      style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
                     ),
                   );
                 }
@@ -285,20 +269,17 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
             ),
             belowBarData: BarAreaData(
               show: true,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  AppColors.primary.withValues(alpha: 0.35),
-                  AppColors.primary.withValues(alpha: 0.0),
-                ],
-              ),
+              // Flat earthy tint — no gradient fill.
+              color: AppColors.primary.withValues(alpha: 0.12),
             ),
           ),
         ],
         lineTouchData: LineTouchData(
           enabled: true,
           touchTooltipData: LineTouchTooltipData(
+            getTooltipColor: (_) => AppColors.surfaceLight,
+            tooltipBorder: const BorderSide(color: AppColors.border),
+            tooltipBorderRadius: AppRadius.badge,
             getTooltipItems: (List<LineBarSpot> touchedSpots) {
               return touchedSpots.map((barSpot) {
                 final idx = barSpot.x.toInt();
@@ -308,8 +289,9 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
                   '${NumberFormat.simpleCurrency().format(barSpot.y)}\n$dateStr\n$desc',
                   const TextStyle(
                     color: AppColors.textPrimary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                    height: 1.4,
                   ),
                 );
               }).toList();
@@ -346,8 +328,12 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
 
     final sortedKeys = monthlyData.keys.toList()..sort();
     if (sortedKeys.isEmpty) {
-      return const Center(
-        child: Text('No monthly flow data available.', style: TextStyle(color: AppColors.textMuted)),
+      return Center(
+        child: Text(
+          'No monthly flow data available.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       );
     }
 
@@ -401,13 +387,13 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 42,
+              reservedSize: 46,
               interval: max(200.0, (maxVal / 3).roundToDouble()),
               getTitlesWidget: (value, meta) {
                 if (value == meta.min || value == meta.max) return const SizedBox.shrink();
                 return Text(
                   '\$${value >= 1000 ? '${(value / 1000).toStringAsFixed(1)}k' : value.toInt()}',
-                  style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
                 );
               },
             ),
@@ -415,7 +401,7 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 22,
+              reservedSize: 26,
               getTitlesWidget: (value, meta) {
                 final idx = value.toInt();
                 if (idx >= 0 && idx < sortedKeys.length) {
@@ -424,7 +410,7 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       monthLabelFormat.format(flow.monthDate),
-                      style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+                      style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
                     ),
                   );
                 }
@@ -438,6 +424,9 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
         barTouchData: BarTouchData(
           enabled: true,
           touchTooltipData: BarTouchTooltipData(
+            getTooltipColor: (_) => AppColors.surfaceLight,
+            tooltipBorder: const BorderSide(color: AppColors.border),
+            tooltipBorderRadius: AppRadius.badge,
             getTooltipItem: (group, groupIndex, rod, rodIndex) {
               final isIncome = rodIndex == 0;
               final key = sortedKeys[groupIndex];
@@ -447,8 +436,9 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
                 '$label\n${isIncome ? 'Income: +' : 'Expenses: -'}\$${rod.toY.toStringAsFixed(2)}',
                 TextStyle(
                   color: isIncome ? AppColors.success : AppColors.error,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  height: 1.4,
                 ),
               );
             },
@@ -459,19 +449,32 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
   }
 
   Widget _buildChartLegend() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceAround,
+    final theme = Theme.of(context);
+    final hint = _selectedChart == TreasuryChartType.balanceOverTime
+        ? 'Touch the line to inspect balances'
+        : 'Side-by-side by month';
+    return Column(
       children: [
-        if (_selectedChart == TreasuryChartType.balanceOverTime) ...[
-          _buildLegendItem(AppColors.primary, 'Net Balance Trend'),
-          const Text('•', style: TextStyle(color: AppColors.textMuted)),
-          const Text('Touch line to inspect balances', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-        ] else ...[
-          _buildLegendItem(AppColors.success, 'Total Income'),
-          _buildLegendItem(AppColors.error, 'Total Expenses'),
-          const Text('•', style: TextStyle(color: AppColors.textMuted)),
-          const Text('Side-by-side by month', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-        ],
+        Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.sm,
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (_selectedChart == TreasuryChartType.balanceOverTime)
+              _buildLegendItem(AppColors.primary, 'Net Balance Trend')
+            else ...[
+              _buildLegendItem(AppColors.success, 'Total Income'),
+              _buildLegendItem(AppColors.error, 'Total Expenses'),
+            ],
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          hint,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
+        ),
       ],
     );
   }
@@ -481,15 +484,12 @@ class _TreasuryChartsWidgetState extends State<TreasuryChartsWidget> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 8,
-          height: 8,
+          width: 10,
+          height: 10,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11, fontWeight: FontWeight.w600),
-        ),
+        const SizedBox(width: 6),
+        Text(label, style: Theme.of(context).textTheme.labelMedium),
       ],
     );
   }

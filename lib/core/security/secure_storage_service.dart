@@ -230,6 +230,38 @@ class SecureStorageService {
     }
   }
 
+  // --- Dropbox demo detection ---
+
+  /// Dropbox API access token (generated in Dropbox App Console).
+  Future<String?> getDropboxToken() async {
+    final val = await _storage.read(key: 'moondyne_dropbox_token');
+    return (val != null && val.trim().isNotEmpty) ? val.trim() : null;
+  }
+
+  Future<void> setDropboxToken(String? token) async {
+    if (token == null || token.trim().isEmpty) {
+      await _storage.delete(key: 'moondyne_dropbox_token');
+    } else {
+      await _storage.write(key: 'moondyne_dropbox_token', value: token.trim());
+    }
+  }
+
+  /// Comma-separated Dropbox folder paths to watch for demos.
+  Future<List<String>> getDropboxFolders() async {
+    final val = await _storage.read(key: 'moondyne_dropbox_folders');
+    final raw = (val != null && val.trim().isNotEmpty) ? val.trim() : '/Demos';
+    return raw
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .map((s) => s.startsWith('/') ? s : '/$s')
+        .toList();
+  }
+
+  Future<void> setDropboxFolders(String folders) async {
+    await _storage.write(key: 'moondyne_dropbox_folders', value: folders.trim());
+  }
+
   /// Wipe all secure keys if needed
   Future<void> clearAll() async {
     await _storage.deleteAll();

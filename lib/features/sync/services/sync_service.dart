@@ -182,6 +182,9 @@ class SyncService {
       final pendingSongs = await (_db.select(_db.songs)..where((t) => t.syncStatus.equals('pending'))).get();
       final pendingFinances = await (_db.select(_db.finances)..where((t) => t.syncStatus.equals('pending'))).get();
       final pendingSetlists = await (_db.select(_db.gigSetlists)..where((t) => t.syncStatus.equals('pending'))).get();
+      final pendingDemos = await (_db.select(_db.demos)..where((t) => t.syncStatus.equals('pending'))).get();
+      final pendingDemoFeedback = await (_db.select(_db.demoFeedback)..where((t) => t.syncStatus.equals('pending'))).get();
+      final pendingDemoRankings = await (_db.select(_db.demoRankings)..where((t) => t.syncStatus.equals('pending'))).get();
 
       // Gather pending deletions from sync queue
       final pendingDeletions = await (_db.select(_db.syncQueue)..where((t) => t.action.equals('delete'))).get();
@@ -190,12 +193,17 @@ class SyncService {
       final deletedSongs = pendingDeletions.where((d) => d.entityTable == 'songs').map((d) => d.recordId).toList();
       final deletedFinances = pendingDeletions.where((d) => d.entityTable == 'finances').map((d) => d.recordId).toList();
       final deletedSetlists = pendingDeletions.where((d) => d.entityTable == 'setlists' || d.entityTable == 'gig_setlists').map((d) => d.recordId).toList();
+      final deletedDemos = pendingDeletions.where((d) => d.entityTable == 'demos').map((d) => d.recordId).toList();
+      final deletedDemoFeedback = pendingDeletions.where((d) => d.entityTable == 'demo_feedback').map((d) => d.recordId).toList();
 
       final totalPending = pendingTasks.length +
           pendingGigs.length +
           pendingSongs.length +
           pendingFinances.length +
           pendingSetlists.length +
+          pendingDemos.length +
+          pendingDemoFeedback.length +
+          pendingDemoRankings.length +
           pendingDeletions.length;
       _updateState(_state.copyWith(pendingCount: totalPending));
 
@@ -272,11 +280,40 @@ class SyncService {
           'rawOcrText': sl.rawOcrText,
           'updatedAt': sl.updatedAt.toIso8601String(),
         }).toList(),
+        'demos': pendingDemos.map((d) => {
+          'id': d.id,
+          'title': d.title,
+          'dropboxPath': d.dropboxPath,
+          'dropboxRev': d.dropboxRev,
+          'fileName': d.fileName,
+          'kind': d.kind,
+          'fileType': d.fileType,
+          'songId': d.songId,
+          'authors': d.authors,
+          'sizeBytes': d.sizeBytes,
+          'detectedAt': d.detectedAt.toIso8601String(),
+          'updatedAt': d.updatedAt.toIso8601String(),
+        }).toList(),
+        'demoFeedback': pendingDemoFeedback.map((f) => {
+          'id': f.id,
+          'demoId': f.demoId,
+          'member': f.member,
+          'body': f.body,
+          'updatedAt': f.updatedAt.toIso8601String(),
+        }).toList(),
+        'demoRankings': pendingDemoRankings.map((r) => {
+          'id': r.id,
+          'member': r.member,
+          'orderedIds': r.orderedIds,
+          'updatedAt': r.updatedAt.toIso8601String(),
+        }).toList(),
         'deletedTasks': deletedTasks,
         'deletedGigs': deletedGigs,
         'deletedSongs': deletedSongs,
         'deletedFinances': deletedFinances,
         'deletedSetlists': deletedSetlists,
+        'deletedDemos': deletedDemos,
+        'deletedDemoFeedback': deletedDemoFeedback,
       };
 
       // 2. HTTP Push to Oracle VM
@@ -299,6 +336,9 @@ class SyncService {
           songIds: pendingSongs.map((e) => e.id).toList(),
           financeIds: pendingFinances.map((e) => e.id).toList(),
           setlistIds: pendingSetlists.map((e) => e.id).toList(),
+          demoIds: pendingDemos.map((e) => e.id).toList(),
+          demoFeedbackIds: pendingDemoFeedback.map((e) => e.id).toList(),
+          demoRankingIds: pendingDemoRankings.map((e) => e.id).toList(),
         );
 
         // Track deletions that succeeded
@@ -323,6 +363,8 @@ class SyncService {
             ...deletedSongs,
             ...deletedFinances,
             ...deletedSetlists,
+            ...deletedDemos,
+            ...deletedDemoFeedback,
           },
         );
       }
@@ -364,6 +406,9 @@ class SyncService {
     required List<String> songIds,
     required List<String> financeIds,
     required List<String> setlistIds,
+    List<String> demoIds = const [],
+    List<String> demoFeedbackIds = const [],
+    List<String> demoRankingIds = const [],
   }) async {
     for (final id in taskIds) {
       await (_db.update(_db.tasks)..where((t) => t.id.equals(id))).write(
@@ -390,6 +435,21 @@ class SyncService {
         const GigSetlistsCompanion(syncStatus: Value('synced')),
       );
     }
+    for (final id in demoIds) {
+      await (_db.update(_db.demos)..where((t) => t.id.equals(id))).write(
+        const DemosCompanion(syncStatus: Value('synced')),
+      );
+    }
+    for (final id in demoFeedbackIds) {
+      await (_db.update(_db.demoFeedback)..where((t) => t.id.equals(id))).write(
+        const DemoFeedbackCompanion(syncStatus: Value('synced')),
+      );
+    }
+    for (final id in demoRankingIds) {
+      await (_db.update(_db.demoRankings)..where((t) => t.id.equals(id))).write(
+        const DemoRankingsCompanion(syncStatus: Value('synced')),
+      );
+    }
   }
 
   Future<void> _applyRemoteDelta(
@@ -404,6 +464,8 @@ class SyncService {
     final delFinances = List<String>.from(deleted['finances'] ?? []);
     final delSetlists = List<String>.from(deleted['setlists'] ?? []);
     final delPhotos = List<String>.from(deleted['photos'] ?? []);
+    final delDemos = List<String>.from(deleted['demos'] ?? []);
+    final delDemoFeedback = List<String>.from(deleted['demo_feedback'] ?? []);
 
     if (delTasks.isNotEmpty) {
       await (_db.delete(_db.tasks)..where((t) => t.id.isIn(delTasks))).go();
@@ -423,6 +485,13 @@ class SyncService {
     }
     if (delPhotos.isNotEmpty) {
       await (_db.delete(_db.gigPhotos)..where((t) => t.id.isIn(delPhotos))).go();
+    }
+    if (delDemos.isNotEmpty) {
+      await (_db.delete(_db.demos)..where((t) => t.id.isIn(delDemos))).go();
+      await (_db.delete(_db.demoFeedback)..where((t) => t.demoId.isIn(delDemos))).go();
+    }
+    if (delDemoFeedback.isNotEmpty) {
+      await (_db.delete(_db.demoFeedback)..where((t) => t.id.isIn(delDemoFeedback))).go();
     }
 
     // Check local pending deletions so we never resurrect an item deleted locally
@@ -579,6 +648,85 @@ class SyncService {
               notes: Value(map['notes'] as String?),
               rawOcrText: Value(map['rawOcrText'] as String?),
               updatedAt: Value(map['updatedAt'] != null ? DateTime.parse(map['updatedAt']) : DateTime.now()),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+
+    // 6. Demos (Dropbox-detected cards; user edits sync, detection is local)
+    final demos = delta['demos'] as List<dynamic>? ?? [];
+    for (final item in demos) {
+      final map = item as Map<String, dynamic>;
+      final id = map['id'] as String;
+      if (localDeletedIds.contains(id) || pushedDeletedRecordIds.contains(id) || delDemos.contains(id)) continue;
+
+      final existing = await (_db.select(_db.demos)..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existing != null && existing.syncStatus == 'pending') continue;
+      // Never clobber newer local metadata with an older remote edit.
+      final remoteUpdated = map['updatedAt'] != null ? DateTime.tryParse(map['updatedAt']) : null;
+      if (existing != null && remoteUpdated != null && !remoteUpdated.isAfter(existing.updatedAt)) continue;
+
+      await _db.into(_db.demos).insertOnConflictUpdate(
+            DemosCompanion.insert(
+              id: id,
+              title: map['title'] as String? ?? 'Demo',
+              dropboxPath: map['dropboxPath'] as String? ?? '',
+              dropboxRev: Value(map['dropboxRev'] as String?),
+              fileName: map['fileName'] as String? ?? '',
+              kind: Value(map['kind'] as String? ?? 'rough'),
+              fileType: Value(map['fileType'] as String? ?? 'audio'),
+              songId: Value(map['songId'] as String?),
+              authors: Value(map['authors'] as String? ?? '[]'),
+              sizeBytes: Value((map['sizeBytes'] as num?)?.toInt() ?? 0),
+              detectedAt: Value(map['detectedAt'] != null ? DateTime.tryParse(map['detectedAt']) ?? DateTime.now() : DateTime.now()),
+              updatedAt: Value(remoteUpdated ?? DateTime.now()),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+
+    // 7. Demo feedback (one row per member per demo)
+    final demoFeedback = delta['demoFeedback'] as List<dynamic>? ?? [];
+    for (final item in demoFeedback) {
+      final map = item as Map<String, dynamic>;
+      final id = map['id'] as String;
+      if (localDeletedIds.contains(id) || pushedDeletedRecordIds.contains(id) || delDemoFeedback.contains(id)) continue;
+
+      final existing = await (_db.select(_db.demoFeedback)..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existing != null && existing.syncStatus == 'pending') continue;
+      final remoteUpdated = map['updatedAt'] != null ? DateTime.tryParse(map['updatedAt']) : null;
+      if (existing != null && remoteUpdated != null && !remoteUpdated.isAfter(existing.updatedAt)) continue;
+
+      await _db.into(_db.demoFeedback).insertOnConflictUpdate(
+            DemoFeedbackCompanion.insert(
+              id: id,
+              demoId: map['demoId'] as String,
+              member: map['member'] as String,
+              body: map['body'] as String? ?? '',
+              updatedAt: Value(remoteUpdated ?? DateTime.now()),
+              syncStatus: const Value('synced'),
+            ),
+          );
+    }
+
+    // 8. Demo priority orders (one row per member)
+    final demoRankings = delta['demoRankings'] as List<dynamic>? ?? [];
+    for (final item in demoRankings) {
+      final map = item as Map<String, dynamic>;
+      final id = map['id'] as String;
+      if (localDeletedIds.contains(id) || pushedDeletedRecordIds.contains(id)) continue;
+
+      final existing = await (_db.select(_db.demoRankings)..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (existing != null && existing.syncStatus == 'pending') continue;
+      final remoteUpdated = map['updatedAt'] != null ? DateTime.tryParse(map['updatedAt']) : null;
+      if (existing != null && remoteUpdated != null && !remoteUpdated.isAfter(existing.updatedAt)) continue;
+
+      await _db.into(_db.demoRankings).insertOnConflictUpdate(
+            DemoRankingsCompanion.insert(
+              id: id,
+              member: map['member'] as String,
+              orderedIds: Value(map['orderedIds'] as String? ?? '[]'),
+              updatedAt: Value(remoteUpdated ?? DateTime.now()),
               syncStatus: const Value('synced'),
             ),
           );

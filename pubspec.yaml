@@ -47,6 +47,7 @@ dependencies:
   googleapis: ^17.0.0
   extension_google_sign_in_as_googleapis_auth: ^2.0.12
   http: ^1.6.0
+  crypto: ^3.0.7
   image_picker: ^1.2.4
   intl: ^0.20.3
   uuid: ^4.6.0

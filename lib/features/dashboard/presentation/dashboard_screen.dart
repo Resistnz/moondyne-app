@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../../emails/presentation/email_draft_sheet.dart';
 import '../../emails/presentation/email_inbox_screen.dart';
 import '../../finances/presentation/finance_entry_dialog.dart';
@@ -14,6 +16,7 @@ import '../../gigs/presentation/gig_edit_dialog.dart';
 import '../../photos/presentation/photo_gallery_screen.dart';
 import '../../photos/presentation/photo_upload_sheet.dart';
 import '../../setlist_ocr/presentation/setlist_scanner_screen.dart';
+import '../../settings/presentation/settings_screen.dart';
 import '../../songs/presentation/song_edit_dialog.dart';
 import '../../tasks/presentation/task_edit_dialog.dart';
 
@@ -32,7 +35,8 @@ class DashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 16,
+        leading: const DrawerMenuButton(),
+        titleSpacing: AppSpacing.lg,
         title: membersAsync.when(
           data: (members) {
             final current = members.firstWhere(
@@ -43,39 +47,38 @@ class DashboardScreen extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 InkWell(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                   onTap: () {
                     _showMemberPicker(context, ref, members, activeMember);
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceLight,
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(22),
                       border: Border.all(color: AppColors.border),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         CircleAvatar(
-                          radius: 8,
+                          radius: 11,
                           backgroundColor: Color(current.avatarColorValue),
                           child: Text(
                             current.name[0],
-                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                           ),
                         ),
-                        const SizedBox(width: 7),
+                        const SizedBox(width: AppSpacing.sm),
                         Text(
                           current.name,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
                         ),
                         const SizedBox(width: 2),
-                        const Icon(Icons.arrow_drop_down, size: 16, color: AppColors.textMuted),
+                        const Icon(Icons.arrow_drop_down, size: 18, color: AppColors.textMuted),
                       ],
                     ),
                   ),
@@ -94,11 +97,11 @@ class DashboardScreen extends ConsumerWidget {
               return Tooltip(
                 message: sync.isSyncing ? 'Syncing...' : (isOnline ? 'Online' : 'Offline'),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                   child: Center(
                     child: Container(
-                      width: 8,
-                      height: 8,
+                      width: 10,
+                      height: 10,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: sync.isSyncing
@@ -133,20 +136,23 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                   if (pendingDrafts > 0)
                     Positioned(
-                      top: 10,
-                      right: 10,
+                      top: 6,
+                      right: 6,
                       child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        constraints: const BoxConstraints(minWidth: 18),
+                        decoration: BoxDecoration(
                           color: AppColors.accent,
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(9),
                         ),
                         child: Text(
                           '$pendingDrafts',
+                          textAlign: TextAlign.center,
                           style: const TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                             color: Colors.white,
+                            height: 1.2,
                           ),
                         ),
                       ),
@@ -157,7 +163,19 @@ class DashboardScreen extends ConsumerWidget {
             loading: () => const SizedBox.shrink(),
             error: (_, _) => const SizedBox.shrink(),
           ),
-          const SizedBox(width: 8),
+
+          // Settings
+          IconButton(
+            icon: const Icon(Icons.settings_outlined, size: 22),
+            tooltip: 'Settings',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              );
+            },
+          ),
+          const SizedBox(width: AppSpacing.sm),
         ],
       ),
       body: RefreshIndicator(
@@ -168,7 +186,7 @@ class DashboardScreen extends ConsumerWidget {
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.md, AppSpacing.screen, 90),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -184,23 +202,20 @@ class DashboardScreen extends ConsumerWidget {
                   if (upcoming.isEmpty) {
                     return Card(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.lg),
                         child: Row(
                           children: [
                             const Icon(Icons.stadium_outlined, color: AppColors.secondary, size: 24),
-                            const SizedBox(width: 12),
-                            const Expanded(
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
                               child: Text(
                                 'No Upcoming Gigs',
-                                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                style: Theme.of(context).textTheme.titleSmall,
                               ),
                             ),
+                            const SizedBox(width: AppSpacing.sm),
                             ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                              ),
-                              onPressed: () => showDialog(context: context, builder: (_) => const GigEditDialog()),
+                              onPressed: () => GigEditDialog.show(context),
                               child: const Text('Book Gig'),
                             ),
                           ],
@@ -217,7 +232,7 @@ class DashboardScreen extends ConsumerWidget {
 
                   return Card(
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppRadius.card,
                       onTap: () {
                         Navigator.push(
                           context,
@@ -225,64 +240,60 @@ class DashboardScreen extends ConsumerWidget {
                         );
                       },
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(AppSpacing.cardPadding),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.secondary.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    'NEXT SHOW • $daysText',
-                                    style: const TextStyle(
-                                      color: AppColors.secondary,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 10,
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
+                                AppBadge(
+                                  label: 'NEXT SHOW • $daysText',
+                                  color: AppColors.secondary,
                                 ),
-                                const Icon(Icons.chevron_right, size: 18, color: AppColors.textMuted),
+                                const Icon(Icons.chevron_right, size: 20, color: AppColors.textMuted),
                               ],
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: AppSpacing.md),
                             Text(
                               nextGig.title,
-                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                              style: Theme.of(context).textTheme.titleLarge,
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: AppSpacing.xs),
                             Row(
                               children: [
-                                const Icon(Icons.location_on, size: 13, color: AppColors.textMuted),
-                                const SizedBox(width: 4),
+                                const Icon(Icons.location_on_outlined, size: 16, color: AppColors.textMuted),
+                                const SizedBox(width: AppSpacing.xs),
                                 Expanded(
                                   child: Text(
                                     nextGig.venueName,
-                                    style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                                    style: Theme.of(context).textTheme.bodySmall,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: AppSpacing.lg),
                             Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
+                              spacing: AppSpacing.sm,
+                              runSpacing: AppSpacing.sm,
                               children: [
-                                _buildBriefTag(Icons.calendar_today, DateFormat('EEE, d MMM').format(nextGig.gigDate), AppColors.secondary),
+                                AppBadge(
+                                  label: DateFormat('EEE, d MMM').format(nextGig.gigDate),
+                                  color: AppColors.secondary,
+                                  icon: Icons.calendar_today,
+                                ),
                                 if (nextGig.callTime != null)
-                                  _buildBriefTag(Icons.access_time, DateFormat('h:mm a').format(nextGig.callTime!), AppColors.warning),
+                                  AppBadge(
+                                    label: DateFormat('h:mm a').format(nextGig.callTime!),
+                                    color: AppColors.warning,
+                                    icon: Icons.access_time,
+                                  ),
                                 if (nextGig.setStartTime != null)
-                                  _buildBriefTag(
-                                    Icons.play_circle_outline,
-                                    DateFormat('h:mm a').format(nextGig.setStartTime!),
-                                    AppColors.accent,
+                                  AppBadge(
+                                    label: DateFormat('h:mm a').format(nextGig.setStartTime!),
+                                    color: AppColors.accent,
+                                    icon: Icons.play_circle_outline,
                                   ),
                               ],
                             ),
@@ -295,7 +306,7 @@ class DashboardScreen extends ConsumerWidget {
                 loading: () => const SizedBox.shrink(),
                 error: (_, _) => const SizedBox.shrink(),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.cardGap),
 
               // 2. Action Icons Grid (2 Rows of 3)
               Column(
@@ -315,27 +326,27 @@ class DashboardScreen extends ConsumerWidget {
                           },
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: _buildActionTile(
                           icon: Icons.calendar_today_outlined,
                           label: 'Book Gig',
                           color: AppColors.secondary, // Eucalyptus Green
-                          onTap: () => showDialog(context: context, builder: (_) => const GigEditDialog()),
+                          onTap: () => GigEditDialog.show(context),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: _buildActionTile(
                           icon: Icons.music_note_outlined,
                           label: 'Add Song',
                           color: AppColors.primary, // Terracotta Red
-                          onTap: () => showDialog(context: context, builder: (_) => const SongEditDialog()),
+                          onTap: () => SongEditDialog.show(context),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.md),
                   Row(
                     children: [
                       Expanded(
@@ -346,16 +357,16 @@ class DashboardScreen extends ConsumerWidget {
                           onTap: () => InvoiceGenerateDialog.show(context),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: _buildActionTile(
                           icon: Icons.add_card_outlined,
                           label: 'Log Money',
                           color: AppColors.success, // Forest Moss
-                          onTap: () => showDialog(context: context, builder: (_) => const FinanceEntryDialog()),
+                          onTap: () => FinanceEntryDialog.show(context),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: _buildActionTile(
                           icon: Icons.photo_library_outlined,
@@ -373,7 +384,7 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.sectionGap),
 
               // 3. Financial Summary Card
               financeSummaryAsync.when(
@@ -385,62 +396,48 @@ class DashboardScreen extends ConsumerWidget {
                         Navigator.push(context, MaterialPageRoute(builder: (_) => const FinanceScreen()));
                       },
                       child: Padding(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(AppSpacing.cardPadding),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: const [
-                                Text('Treasury', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                Icon(Icons.chevron_right, size: 16, color: AppColors.textMuted),
+                              children: [
+                                Text('Treasury', style: Theme.of(context).textTheme.titleMedium),
+                                const Icon(Icons.chevron_right, size: 20, color: AppColors.textMuted),
                               ],
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: AppSpacing.lg),
                             Row(
                               children: [
                                 Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text('Balance', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '\$${summary.currentBalance.toStringAsFixed(0)}',
-                                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.success),
-                                      ),
-                                    ],
+                                  child: _buildTreasuryMetric(
+                                    context,
+                                    'Balance',
+                                    '\$${summary.currentBalance.toStringAsFixed(0)}',
+                                    AppColors.success,
+                                    emphasized: true,
                                   ),
                                 ),
-                                Container(width: 1, height: 26, color: AppColors.border),
-                                const SizedBox(width: 12),
+                                Container(width: 1, height: 36, color: AppColors.border),
+                                const SizedBox(width: AppSpacing.md),
                                 Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text('Owed', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '\$${summary.owedToBandTotal.toStringAsFixed(0)}',
-                                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.info),
-                                      ),
-                                    ],
+                                  child: _buildTreasuryMetric(
+                                    context,
+                                    'Owed',
+                                    '\$${summary.owedToBandTotal.toStringAsFixed(0)}',
+                                    AppColors.info,
                                   ),
                                 ),
                                 if (summary.needToPayTotal > 0) ...[
-                                  Container(width: 1, height: 26, color: AppColors.border),
-                                  const SizedBox(width: 12),
+                                  Container(width: 1, height: 36, color: AppColors.border),
+                                  const SizedBox(width: AppSpacing.md),
                                   Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        const Text('Bills', style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '\$${summary.needToPayTotal.toStringAsFixed(0)}',
-                                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.error),
-                                        ),
-                                      ],
+                                    child: _buildTreasuryMetric(
+                                      context,
+                                      'Bills',
+                                      '\$${summary.needToPayTotal.toStringAsFixed(0)}',
+                                      AppColors.error,
                                     ),
                                   ),
                                 ],
@@ -455,7 +452,7 @@ class DashboardScreen extends ConsumerWidget {
                 loading: () => const SizedBox.shrink(),
                 error: (_, _) => const SizedBox.shrink(),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.sectionGap),
 
               // 4. Tasks for Active Member
               tasksAsync.when(
@@ -476,45 +473,32 @@ class DashboardScreen extends ConsumerWidget {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('Tasks • $activeMember', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                iconSize: 18,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                                tooltip: 'Action Required Alert',
-                                icon: const Icon(Icons.bolt, color: AppColors.error),
-                                onPressed: () => showDialog(
-                                  context: context,
-                                  builder: (_) => const TaskEditDialog(isActionRequiredDefault: true),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              IconButton(
-                                iconSize: 18,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                                tooltip: 'New Task',
-                                icon: const Icon(Icons.add, color: AppColors.primaryLight),
-                                onPressed: () => showDialog(context: context, builder: (_) => const TaskEditDialog()),
-                              ),
-                            ],
-                          ),
-                        ],
+                      SectionHeader(
+                        'Tasks • $activeMember',
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              iconSize: 20,
+                              tooltip: 'Action Required Alert',
+                              icon: const Icon(Icons.bolt, color: AppColors.error),
+                              onPressed: () => TaskEditDialog.show(context, isActionRequiredDefault: true),
+                            ),
+                            IconButton(
+                              iconSize: 20,
+                              tooltip: 'New Task',
+                              icon: const Icon(Icons.add, color: AppColors.primaryLight),
+                              onPressed: () => TaskEditDialog.show(context),
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(height: 6),
                       if (activeTasks.isEmpty)
                         const Card(
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                            child: Center(
-                              child: Text('All caught up', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                            ),
+                          child: EmptyState(
+                            icon: Icons.check_circle_outline,
+                            title: 'All caught up',
+                            message: 'No open tasks right now.',
                           ),
                         )
                       else
@@ -522,22 +506,19 @@ class DashboardScreen extends ConsumerWidget {
                           final isHighOrUrgent = t.priority.toLowerCase() == 'urgent' || t.priority.toLowerCase() == 'high';
                           final isWholeBand = t.assignedTo == 'Whole Band' || t.assignedTo == 'Band';
                           return Card(
-                            margin: const EdgeInsets.only(bottom: 6),
-                            color: isHighOrUrgent ? AppColors.error.withValues(alpha: 0.08) : AppColors.surface,
+                            margin: const EdgeInsets.only(bottom: AppSpacing.cardGap),
+                            color: isHighOrUrgent ? AppColors.error.withValues(alpha: 0.12) : AppColors.surface,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: AppRadius.card,
                               side: BorderSide(
                                 color: isHighOrUrgent ? AppColors.error : AppColors.border,
-                                width: isHighOrUrgent ? 1.5 : 1,
                               ),
                             ),
                             child: ListTile(
-                              dense: true,
-                              visualDensity: VisualDensity.compact,
+                              contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                               leading: IconButton(
-                                iconSize: 18,
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
+                                iconSize: 22,
+                                tooltip: 'Mark done',
                                 icon: Icon(
                                   Icons.radio_button_unchecked,
                                   color: isHighOrUrgent ? AppColors.error : AppColors.textMuted,
@@ -547,56 +528,33 @@ class DashboardScreen extends ConsumerWidget {
                                   await repo?.updateTaskStatus(t.id, 'done');
                                 },
                               ),
-                              title: Text(
-                                t.title,
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Row(
-                                children: [
-                                  if (isWholeBand) ...[
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.secondary.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(4),
+                              title: Text(t.title),
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                                child: Row(
+                                  children: [
+                                    if (isWholeBand) ...[
+                                      const AppBadge(
+                                        label: 'Whole Band',
+                                        color: AppColors.secondary,
+                                        icon: Icons.groups,
+                                        compact: true,
                                       ),
-                                      child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.groups, size: 10, color: AppColors.secondary),
-                                          SizedBox(width: 3),
-                                          Text(
-                                            'Whole Band',
-                                            style: TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.bold,
-                                              color: AppColors.secondary,
-                                            ),
-                                          ),
-                                        ],
+                                      const SizedBox(width: AppSpacing.sm),
+                                    ],
+                                    if (t.dueDate != null)
+                                      Text(
+                                        DateFormat('d MMM').format(t.dueDate!),
+                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
                                       ),
-                                    ),
-                                    const SizedBox(width: 6),
                                   ],
-                                  if (t.dueDate != null)
-                                    Text(
-                                      DateFormat('d MMM').format(t.dueDate!),
-                                      style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
-                                    ),
-                                ],
+                                ),
                               ),
                               trailing: isHighOrUrgent
-                                  ? Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.error.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(4),
-                                        border: Border.all(color: AppColors.error.withValues(alpha: 0.6), width: 0.8),
-                                      ),
-                                      child: Text(
-                                        t.priority.toUpperCase(),
-                                        style: const TextStyle(color: AppColors.error, fontSize: 9, fontWeight: FontWeight.bold),
-                                      ),
+                                  ? AppBadge(
+                                      label: t.priority.toUpperCase(),
+                                      color: AppColors.error,
+                                      compact: true,
                                     )
                                   : null,
                             ),
@@ -621,28 +579,27 @@ class DashboardScreen extends ConsumerWidget {
       builder: (ctx) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  child: Text('Switch Member', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.sm),
+                  child: Text('Switch Member', style: Theme.of(ctx).textTheme.titleMedium),
                 ),
                 const Divider(),
                 ...members.map((m) {
                   final isSelected = m.name == activeMember;
                   return ListTile(
-                    dense: true,
                     leading: CircleAvatar(
-                      radius: 12,
+                      radius: 16,
                       backgroundColor: Color(m.avatarColorValue),
-                      child: Text(m.name[0], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+                      child: Text(m.name[0], style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
                     ),
-                    title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: Text(m.role, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                    trailing: isSelected ? const Icon(Icons.check, color: AppColors.primaryLight, size: 18) : null,
+                    title: Text(m.name),
+                    subtitle: Text(m.role),
+                    trailing: isSelected ? const Icon(Icons.check, color: AppColors.primaryLight, size: 22) : null,
                     onTap: () {
                       ref.read(activeMemberProvider.notifier).selectMember(m.name);
                       Navigator.pop(ctx);
@@ -665,28 +622,29 @@ class DashboardScreen extends ConsumerWidget {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 11),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg, horizontal: AppSpacing.sm),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: AppColors.border),
         ),
         child: Column(
           children: [
+            // Quiet flat tinted square — no glow, no circle badge.
             Container(
-              padding: const EdgeInsets.all(7),
+              padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.14),
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, color: color, size: 18),
+              child: Icon(icon, color: color, size: 22),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.md),
             Text(
               label,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -697,21 +655,24 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildBriefTag(IconData icon, String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 11, color: color),
-          const SizedBox(width: 4),
-          Text(text, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600)),
-        ],
-      ),
+  Widget _buildTreasuryMetric(
+    BuildContext context,
+    String label,
+    String value,
+    Color color, {
+    bool emphasized = false,
+  }) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label.toUpperCase(), style: theme.textTheme.labelSmall),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          value,
+          style: (emphasized ? theme.textTheme.headlineSmall : theme.textTheme.titleLarge)?.copyWith(color: color),
+        ),
+      ],
     );
   }
 
@@ -767,7 +728,7 @@ class DashboardScreen extends ConsumerWidget {
     if (alertWidgets.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -781,99 +742,75 @@ class DashboardScreen extends ConsumerWidget {
     final isWholeBand = task.assignedTo == 'Whole Band' || task.assignedTo == 'Band';
 
     void openDetails() {
-      showDialog(
-        context: context,
-        builder: (_) => TaskEditDialog(existingTask: task),
-      );
+      TaskEditDialog.show(context, existingTask: task);
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: AppSpacing.cardGap),
       decoration: BoxDecoration(
         color: AppColors.error.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           onTap: openDetails,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
             child: Row(
               children: [
-                const Icon(Icons.bolt, size: 20, color: AppColors.error),
-                const SizedBox(width: 10),
+                const Icon(Icons.bolt, size: 22, color: AppColors.error),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: AppColors.error.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            child: const Text(
-                              'ACTION REQUIRED',
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.error,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
+                          const AppBadge(
+                            label: 'ACTION REQUIRED',
+                            color: AppColors.error,
+                            compact: true,
                           ),
-                          if (task.assignedTo != null && task.assignedTo!.isNotEmpty) ...[
-                            const SizedBox(width: 6),
+                          if (task.assignedTo != null && task.assignedTo!.isNotEmpty)
                             if (isWholeBand)
-                              const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.groups, size: 10, color: AppColors.secondary),
-                                  SizedBox(width: 3),
-                                  Text(
-                                    'Whole Band',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.secondary,
-                                    ),
-                                  ),
-                                ],
+                              const AppBadge(
+                                label: 'Whole Band',
+                                color: AppColors.secondary,
+                                icon: Icons.groups,
+                                compact: true,
                               )
                             else
                               Text(
                                 task.assignedTo!,
-                                style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
                               ),
-                          ],
                         ],
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: AppSpacing.sm),
                       Text(
                         cleanTitle,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.md),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.error,
                     foregroundColor: Colors.white,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
                   onPressed: openDetails,
-                  child: const Text('Resolve', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  child: const Text('Resolve'),
                 ),
               ],
             ),
@@ -902,41 +839,39 @@ class DashboardScreen extends ConsumerWidget {
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: AppSpacing.cardGap),
       decoration: BoxDecoration(
         color: accentColor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: accentColor.withValues(alpha: 0.35)),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           onTap: openDetails,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
             child: Row(
               children: [
-                Icon(actionIcon, size: 18, color: accentColor),
-                const SizedBox(width: 10),
+                Icon(actionIcon, size: 20, color: accentColor),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Text(
                     email.subject,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.md),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: accentColor,
                     foregroundColor: Colors.white,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
                   onPressed: openDetails,
-                  child: const Text('Review', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  child: const Text('Review'),
                 ),
               ],
             ),
@@ -966,44 +901,39 @@ class DashboardScreen extends ConsumerWidget {
             if (gigNeedingPhotos == null) return const SizedBox.shrink();
 
             return Container(
-              margin: const EdgeInsets.only(bottom: 12),
+              margin: const EdgeInsets.only(bottom: AppSpacing.cardGap),
               decoration: BoxDecoration(
                 color: AppColors.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
               ),
               child: InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 onTap: () => PhotoUploadSheet.show(context, preselectedGigId: gigNeedingPhotos.id),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
                   child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.2),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.add_a_photo, color: AppColors.primary, size: 18),
-                      ),
-                      const SizedBox(width: 12),
+                      const Icon(Icons.add_a_photo_outlined, color: AppColors.primary, size: 22),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'Photos needed: ${gigNeedingPhotos.venueName}',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
                             ),
-                            const Text(
+                            const SizedBox(height: 2),
+                            Text(
                               'Tap to upload stage shots to BandHQ & Immich',
-                              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.chevron_right, size: 18, color: AppColors.primary),
+                      const SizedBox(width: AppSpacing.sm),
+                      const Icon(Icons.chevron_right, size: 20, color: AppColors.primary),
                     ],
                   ),
                 ),

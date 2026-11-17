@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 import '../data/photo_repository.dart';
 import 'photo_upload_sheet.dart';
 import 'photo_viewer_screen.dart';
@@ -124,12 +126,13 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) {
           return AlertDialog(
-            backgroundColor: AppColors.surface,
             title: Row(
-              children: const [
-                Icon(Icons.photo_library_outlined, color: AppColors.primary),
-                SizedBox(width: 8),
-                Text('Connect Immich Library', style: TextStyle(fontSize: 16)),
+              children: [
+                const Icon(Icons.photo_library_outlined, color: AppColors.primary, size: 22),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text('Connect Immich Library', style: Theme.of(dialogCtx).textTheme.titleMedium),
+                ),
               ],
             ),
             content: SingleChildScrollView(
@@ -137,41 +140,41 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
+                  Text(
                     'Log in with your Immich account to immediately index all existing band photos & videos with zero phone storage bloat.',
-                    style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                    style: Theme.of(dialogCtx).textTheme.bodySmall,
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpacing.lg),
                   TextField(
                     controller: urlController,
                     decoration: const InputDecoration(
                       labelText: 'Immich Server URL',
-                      prefixIcon: Icon(Icons.dns_outlined, size: 18),
+                      prefixIcon: Icon(Icons.dns_outlined, size: 20),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.md),
                   TextField(
                     controller: emailController,
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
                       labelText: 'Immich Email',
-                      prefixIcon: Icon(Icons.email_outlined, size: 18),
+                      prefixIcon: Icon(Icons.email_outlined, size: 20),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.md),
                   TextField(
                     controller: passwordController,
                     obscureText: true,
                     decoration: const InputDecoration(
                       labelText: 'Password',
-                      prefixIcon: Icon(Icons.lock_outline, size: 18),
+                      prefixIcon: Icon(Icons.lock_outline, size: 20),
                     ),
                   ),
                   if (errorText != null) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSpacing.md),
                     Text(
                       errorText!,
-                      style: const TextStyle(color: AppColors.error, fontSize: 12),
+                      style: Theme.of(dialogCtx).textTheme.bodySmall?.copyWith(color: AppColors.error),
                     ),
                   ],
                 ],
@@ -183,7 +186,6 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
                 onPressed: isLoggingIn
                     ? null
                     : () async {
@@ -230,23 +232,23 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
         title: Text(_totalCount > 0 ? 'Photo Vault ($_totalCount)' : 'Photo Vault'),
         actions: [
           // Google Drive Sync / Connect Button
           if (ref.watch(googleDrivePhotoServiceProvider)?.isSignedIn ?? false)
             IconButton(
-              icon: const Icon(Icons.add_to_drive, size: 20, color: AppColors.success),
+              icon: const Icon(Icons.add_to_drive, size: 22, color: AppColors.success),
               tooltip: 'Google Drive connected: ${ref.watch(googleDrivePhotoServiceProvider)?.currentUserEmail} (Tap to refresh)',
               onPressed: () => _loadFeed(refresh: true),
             )
           else
-            TextButton.icon(
-              icon: const Icon(Icons.add_to_drive, size: 16, color: AppColors.primary),
-              label: const Text('Google Drive', style: TextStyle(color: AppColors.primary, fontSize: 12)),
+            IconButton(
+              icon: const Icon(Icons.add_to_drive, size: 22, color: AppColors.primary),
+              tooltip: 'Connect Google Drive backup',
               onPressed: () async {
                 final gmail = ref.read(gmailServiceProvider);
                 final user = await gmail?.signIn();
@@ -256,7 +258,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
               },
             ),
           IconButton(
-            icon: const Icon(Icons.sync, size: 20),
+            icon: const Icon(Icons.sync, size: 22),
             tooltip: 'Sync Immich Library',
             onPressed: () async {
               final scaffoldMessenger = ScaffoldMessenger.of(context);
@@ -275,17 +277,17 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
             },
           ),
           if (!_hasImmichConnected)
-            TextButton.icon(
-              icon: const Icon(Icons.login, size: 16, color: AppColors.accent),
-              label: const Text('Immich', style: TextStyle(color: AppColors.accent, fontSize: 13)),
+            IconButton(
+              icon: const Icon(Icons.login, size: 22, color: AppColors.accent),
+              tooltip: 'Connect Immich library',
               onPressed: _showImmichLoginDialog,
             )
           else if (_userEmail != null && _userEmail!.isNotEmpty)
             Tooltip(
               message: 'Connected: $_userEmail',
               child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Icon(Icons.cloud_done, size: 18, color: AppColors.success),
+                padding: EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                child: Icon(Icons.cloud_done, size: 20, color: AppColors.success),
               ),
             ),
         ],
@@ -315,31 +317,28 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
               // Immich Connection Prompt Banner (if not connected yet)
               if (!_hasImmichConnected)
                 Container(
-                  margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.md, AppSpacing.screen, AppSpacing.xs),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   decoration: BoxDecoration(
                     color: AppColors.accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: AppRadius.field,
                     border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.cloud_outlined, color: AppColors.accent, size: 20),
-                      const SizedBox(width: 10),
-                      const Expanded(
+                      const Icon(Icons.cloud_outlined, color: AppColors.accent, size: 22),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
                         child: Text(
                           'Connect Immich account to view all existing stage photos & videos.',
-                          style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
+                          style: textTheme.bodyMedium,
                         ),
                       ),
+                      const SizedBox(width: AppSpacing.md),
                       FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.accent,
-                          visualDensity: VisualDensity.compact,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        ),
+                        style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
                         onPressed: _showImmichLoginDialog,
-                        child: const Text('Sign In', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        child: const Text('Sign In'),
                       ),
                     ],
                   ),
@@ -347,7 +346,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
 
               // Search Bar with People, Venues, and Item keywords
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.md, AppSpacing.screen, AppSpacing.sm),
                 child: TextField(
                   controller: _searchController,
                   decoration: InputDecoration(
@@ -355,24 +354,13 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                     prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.clear, size: 18),
+                            icon: const Icon(Icons.clear, size: 20),
                             onPressed: () {
                               _searchController.clear();
                               _onSearchChanged('');
                             },
                           )
                         : null,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    fillColor: AppColors.surface,
-                    filled: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.border),
-                    ),
                   ),
                   onChanged: _onSearchChanged,
                 ),
@@ -380,7 +368,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
 
               // Quick Filters (Type: All, Photos, Videos)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screen, vertical: AppSpacing.xs),
                 child: Row(
                   children: [
                     _buildTypeChip(null, 'All'),
@@ -408,11 +396,11 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
   Widget _buildTypeChip(String? type, String label) {
     final isSelected = _typeFilter == type;
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.only(right: AppSpacing.sm),
       child: FilterChip(
-        label: Text(label, style: const TextStyle(fontSize: 12)),
+        label: Text(label, style: const TextStyle(fontSize: 13)),
         selected: isSelected,
-        selectedColor: AppColors.primary.withValues(alpha: 0.25),
+        selectedColor: AppColors.primary.withValues(alpha: 0.16),
         backgroundColor: AppColors.surface,
         side: BorderSide(
           color: isSelected ? AppColors.primary : AppColors.border,
@@ -428,11 +416,11 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
   Widget _buildAllPhotosGrid(List<PhotoFeedItem> photos) {
     return GridView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.sm, AppSpacing.screen, 96),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
         childAspectRatio: 1,
       ),
       itemCount: photos.length + (_isLoadingMore ? 3 : 0),
@@ -441,7 +429,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
           return Container(
             decoration: BoxDecoration(
               color: AppColors.surfaceLight,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: AppRadius.field,
             ),
             child: const Center(
               child: SizedBox(
@@ -467,7 +455,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
             );
           },
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: AppRadius.field,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -478,12 +466,12 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                     top: 6,
                     right: 6,
                     child: Container(
-                      padding: const EdgeInsets.all(4),
+                      padding: const EdgeInsets.all(5),
                       decoration: const BoxDecoration(
                         color: Colors.black54,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.play_arrow, size: 14, color: Colors.white),
+                      child: const Icon(Icons.play_arrow, size: 16, color: Colors.white),
                     ),
                   ),
                 // Venue label bottom overlay (Immich location tag only - blank if none)
@@ -493,25 +481,19 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                     left: 0,
                     right: 0,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Colors.transparent, Colors.black87],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        ),
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 5),
+                      color: Colors.black.withValues(alpha: 0.65),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.location_on, size: 10, color: AppColors.primary),
-                          const SizedBox(width: 3),
+                          const Icon(Icons.location_on, size: 12, color: AppColors.primaryLight),
+                          const SizedBox(width: AppSpacing.xs),
                           Expanded(
                             child: Text(
                               photo.venue!,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 10,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
                               maxLines: 1,
@@ -572,32 +554,14 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
 
   Widget _buildEmptyState() {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.photo_library_outlined, size: 64, color: AppColors.textSecondary.withValues(alpha: 0.5)),
-            const SizedBox(height: 12),
-            const Text(
-              'No Media Found',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              !_hasImmichConnected
-                  ? 'Connect your Immich account to view all band photos & videos'
-                  : 'Upload stage shots after your next gig',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            if (!_hasImmichConnected)
-              FilledButton.icon(
+      child: EmptyState(
+        icon: Icons.photo_library_outlined,
+        title: 'No Media Found',
+        message: !_hasImmichConnected
+            ? 'Connect your Immich account to view all band photos & videos'
+            : 'Upload stage shots after your next gig',
+        action: !_hasImmichConnected
+            ? FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.accent,
                   foregroundColor: Colors.white,
@@ -606,12 +570,7 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                 icon: const Icon(Icons.cloud_outlined, size: 18),
                 label: const Text('Connect Immich Library'),
               )
-            else
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                ),
+            : FilledButton.icon(
                 onPressed: () async {
                   await PhotoUploadSheet.show(context);
                   _loadFeed(refresh: true);
@@ -619,8 +578,6 @@ class _PhotoGalleryScreenState extends ConsumerState<PhotoGalleryScreen> {
                 icon: const Icon(Icons.add_a_photo, size: 18),
                 label: const Text('Upload Photos'),
               ),
-          ],
-        ),
       ),
     );
   }

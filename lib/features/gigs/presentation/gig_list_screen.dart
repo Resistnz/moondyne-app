@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers/feature_providers.dart';
+import '../../../core/theme/design_tokens.dart';
+import '../../../core/widgets/app_widgets.dart';
 import 'gig_detail_screen.dart';
 import 'gig_edit_dialog.dart';
 
@@ -23,14 +25,12 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const DrawerMenuButton(),
         title: const Text('Gigs'),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          showDialog(
-            context: context,
-            builder: (_) => const GigEditDialog(),
-          );
+          GigEditDialog.show(context);
         },
         child: const Icon(Icons.add, size: 24),
       ),
@@ -38,7 +38,7 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
         children: [
           // Filter Tabs (Upcoming vs Past)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.sm, AppSpacing.screen, AppSpacing.sm),
             child: Row(
               children: [
                 Expanded(
@@ -46,7 +46,7 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
                     setState(() => _showUpcomingOnly = true);
                   }),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: _buildTabButton('Past', !_showUpcomingOnly, () {
                     setState(() => _showUpcomingOnly = false);
@@ -71,22 +71,18 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
 
                 if (filtered.isEmpty) {
                   return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.stadium_outlined, size: 36, color: AppColors.textMuted),
-                        const SizedBox(height: 10),
-                        Text(
-                          _showUpcomingOnly ? 'No Upcoming Gigs' : 'No Past Shows',
-                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 14, fontWeight: FontWeight.w600),
-                        ),
-                      ],
+                    child: EmptyState(
+                      icon: Icons.stadium_outlined,
+                      title: _showUpcomingOnly ? 'No Upcoming Gigs' : 'No Past Shows',
+                      message: _showUpcomingOnly
+                          ? 'New gigs you add will appear here.'
+                          : 'Completed shows will appear here.',
                     ),
                   );
                 }
 
                 return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.screen, AppSpacing.xs, AppSpacing.screen, 96),
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final gig = filtered[index];
@@ -95,7 +91,9 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error loading gigs: $e')),
+              error: (e, _) => Center(
+                child: Text('Error loading gigs: $e', style: Theme.of(context).textTheme.bodyMedium),
+              ),
             ),
           ),
         ],
@@ -104,23 +102,22 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
   }
 
   Widget _buildTabButton(String label, bool isSelected, VoidCallback onTap) {
+    final theme = Theme.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 13),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.secondary.withValues(alpha: 0.18) : AppColors.surface,
-          borderRadius: BorderRadius.circular(8),
+          color: isSelected ? AppColors.secondary.withValues(alpha: 0.14) : AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: isSelected ? AppColors.secondary : AppColors.border),
         ),
         alignment: Alignment.center,
         child: Text(
           label,
-          style: TextStyle(
+          style: theme.textTheme.labelLarge?.copyWith(
             color: isSelected ? AppColors.secondary : AppColors.textMuted,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            fontSize: 12,
           ),
         ),
       ),
@@ -128,13 +125,14 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
   }
 
   Widget _buildGigCard(BuildContext context, Gig gig) {
+    final theme = Theme.of(context);
     final monthStr = DateFormat('MMM').format(gig.gigDate).toUpperCase();
     final dayStr = DateFormat('d').format(gig.gigDate);
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 6),
+      margin: const EdgeInsets.only(bottom: AppSpacing.cardGap),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AppRadius.card,
         onTap: () {
           Navigator.push(
             context,
@@ -144,42 +142,38 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
           );
         },
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Date Box (Electric Cyan Accent)
+              // Date Box (eucalyptus accent)
               Container(
-                width: 46,
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                width: 52,
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 decoration: BoxDecoration(
                   color: AppColors.secondary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(color: AppColors.secondary.withValues(alpha: 0.25)),
                 ),
                 child: Column(
                   children: [
                     Text(
                       monthStr,
-                      style: const TextStyle(
+                      style: theme.textTheme.labelMedium?.copyWith(
                         color: AppColors.secondary,
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: 0.5,
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       dayStr,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
+                      style: theme.textTheme.headlineSmall,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.lg),
 
               // Gig Information
               Expanded(
@@ -191,64 +185,61 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
                         Expanded(
                           child: Text(
                             gig.title,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                            style: theme.textTheme.titleMedium,
                           ),
                         ),
                         if (gig.payAmount > 0)
                           Text(
                             '\$${gig.payAmount.toStringAsFixed(0)}',
-                            style: const TextStyle(
-                              color: AppColors.success,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                            ),
+                            style: theme.textTheme.titleSmall?.copyWith(color: AppColors.success),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xs),
                     Row(
                       children: [
-                        const Icon(Icons.location_on, size: 11, color: AppColors.textMuted),
-                        const SizedBox(width: 4),
+                        const Icon(Icons.location_on, size: 14, color: AppColors.textMuted),
+                        const SizedBox(width: AppSpacing.xs + 2),
                         Expanded(
                           child: Text(
                             gig.venueName,
-                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                            style: theme.textTheme.bodySmall,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.sm + 2),
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs + 2,
                       children: [
                         if (gig.loadInTime != null)
-                          _buildMiniBadge(Icons.move_to_inbox, DateFormat("h:mm a").format(gig.loadInTime!), AppColors.secondary),
+                          AppBadge(
+                            label: DateFormat("h:mm a").format(gig.loadInTime!),
+                            color: AppColors.secondary,
+                            icon: Icons.move_to_inbox,
+                            compact: true,
+                          ),
                         if (gig.callTime != null)
-                          _buildMiniBadge(Icons.alarm, DateFormat("h:mm a").format(gig.callTime!), AppColors.warning),
+                          AppBadge(
+                            label: DateFormat("h:mm a").format(gig.callTime!),
+                            color: AppColors.warning,
+                            icon: Icons.alarm,
+                            compact: true,
+                          ),
                         if (gig.setStartTime != null)
-                          _buildMiniBadge(Icons.play_circle_outline, DateFormat("h:mm a").format(gig.setStartTime!), AppColors.accent),
+                          AppBadge(
+                            label: DateFormat("h:mm a").format(gig.setStartTime!),
+                            color: AppColors.accent,
+                            icon: Icons.play_circle_outline,
+                            compact: true,
+                          ),
                         if (!gig.gigDate.isAfter(DateTime.now())) ...[
                           if (!gig.isPaid)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: AppColors.warning.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text('Pending', style: TextStyle(color: AppColors.warning, fontSize: 9, fontWeight: FontWeight.bold)),
-                            )
+                            const AppBadge(label: 'Pending', color: AppColors.warning, compact: true)
                           else
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: AppColors.success.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Text('Paid', style: TextStyle(color: AppColors.success, fontSize: 9, fontWeight: FontWeight.bold)),
-                            ),
+                            const AppBadge(label: 'Paid', color: AppColors.success, compact: true),
                         ],
                       ],
                     ),
@@ -258,24 +249,6 @@ class _GigListScreenState extends ConsumerState<GigListScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildMiniBadge(IconData icon, String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 10, color: color),
-          const SizedBox(width: 3),
-          Text(text, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w600)),
-        ],
       ),
     );
   }

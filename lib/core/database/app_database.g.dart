@@ -6376,6 +6376,1512 @@ class GigPhotosCompanion extends UpdateCompanion<GigPhoto> {
   }
 }
 
+class $DemosTable extends Demos with TableInfo<$DemosTable, Demo> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DemosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dropboxPathMeta = const VerificationMeta(
+    'dropboxPath',
+  );
+  @override
+  late final GeneratedColumn<String> dropboxPath = GeneratedColumn<String>(
+    'dropbox_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dropboxRevMeta = const VerificationMeta(
+    'dropboxRev',
+  );
+  @override
+  late final GeneratedColumn<String> dropboxRev = GeneratedColumn<String>(
+    'dropbox_rev',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fileNameMeta = const VerificationMeta(
+    'fileName',
+  );
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+    'file_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('rough'),
+  );
+  static const VerificationMeta _fileTypeMeta = const VerificationMeta(
+    'fileType',
+  );
+  @override
+  late final GeneratedColumn<String> fileType = GeneratedColumn<String>(
+    'file_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('audio'),
+  );
+  static const VerificationMeta _songIdMeta = const VerificationMeta('songId');
+  @override
+  late final GeneratedColumn<String> songId = GeneratedColumn<String>(
+    'song_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _authorsMeta = const VerificationMeta(
+    'authors',
+  );
+  @override
+  late final GeneratedColumn<String> authors = GeneratedColumn<String>(
+    'authors',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _sizeBytesMeta = const VerificationMeta(
+    'sizeBytes',
+  );
+  @override
+  late final GeneratedColumn<int> sizeBytes = GeneratedColumn<int>(
+    'size_bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _detectedAtMeta = const VerificationMeta(
+    'detectedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> detectedAt = GeneratedColumn<DateTime>(
+    'detected_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('synced'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    dropboxPath,
+    dropboxRev,
+    fileName,
+    kind,
+    fileType,
+    songId,
+    authors,
+    sizeBytes,
+    detectedAt,
+    updatedAt,
+    syncStatus,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'demos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Demo> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('dropbox_path')) {
+      context.handle(
+        _dropboxPathMeta,
+        dropboxPath.isAcceptableOrUnknown(
+          data['dropbox_path']!,
+          _dropboxPathMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_dropboxPathMeta);
+    }
+    if (data.containsKey('dropbox_rev')) {
+      context.handle(
+        _dropboxRevMeta,
+        dropboxRev.isAcceptableOrUnknown(data['dropbox_rev']!, _dropboxRevMeta),
+      );
+    }
+    if (data.containsKey('file_name')) {
+      context.handle(
+        _fileNameMeta,
+        fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileNameMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('file_type')) {
+      context.handle(
+        _fileTypeMeta,
+        fileType.isAcceptableOrUnknown(data['file_type']!, _fileTypeMeta),
+      );
+    }
+    if (data.containsKey('song_id')) {
+      context.handle(
+        _songIdMeta,
+        songId.isAcceptableOrUnknown(data['song_id']!, _songIdMeta),
+      );
+    }
+    if (data.containsKey('authors')) {
+      context.handle(
+        _authorsMeta,
+        authors.isAcceptableOrUnknown(data['authors']!, _authorsMeta),
+      );
+    }
+    if (data.containsKey('size_bytes')) {
+      context.handle(
+        _sizeBytesMeta,
+        sizeBytes.isAcceptableOrUnknown(data['size_bytes']!, _sizeBytesMeta),
+      );
+    }
+    if (data.containsKey('detected_at')) {
+      context.handle(
+        _detectedAtMeta,
+        detectedAt.isAcceptableOrUnknown(data['detected_at']!, _detectedAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Demo map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Demo(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      dropboxPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dropbox_path'],
+      )!,
+      dropboxRev: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dropbox_rev'],
+      ),
+      fileName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_name'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      fileType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_type'],
+      )!,
+      songId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}song_id'],
+      ),
+      authors: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}authors'],
+      )!,
+      sizeBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size_bytes'],
+      )!,
+      detectedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}detected_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_status'],
+      )!,
+    );
+  }
+
+  @override
+  $DemosTable createAlias(String alias) {
+    return $DemosTable(attachedDatabase, alias);
+  }
+}
+
+class Demo extends DataClass implements Insertable<Demo> {
+  final String id;
+  final String title;
+  final String dropboxPath;
+  final String? dropboxRev;
+  final String fileName;
+  final String kind;
+  final String fileType;
+  final String? songId;
+  final String authors;
+  final int sizeBytes;
+  final DateTime detectedAt;
+  final DateTime updatedAt;
+  final String syncStatus;
+  const Demo({
+    required this.id,
+    required this.title,
+    required this.dropboxPath,
+    this.dropboxRev,
+    required this.fileName,
+    required this.kind,
+    required this.fileType,
+    this.songId,
+    required this.authors,
+    required this.sizeBytes,
+    required this.detectedAt,
+    required this.updatedAt,
+    required this.syncStatus,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    map['dropbox_path'] = Variable<String>(dropboxPath);
+    if (!nullToAbsent || dropboxRev != null) {
+      map['dropbox_rev'] = Variable<String>(dropboxRev);
+    }
+    map['file_name'] = Variable<String>(fileName);
+    map['kind'] = Variable<String>(kind);
+    map['file_type'] = Variable<String>(fileType);
+    if (!nullToAbsent || songId != null) {
+      map['song_id'] = Variable<String>(songId);
+    }
+    map['authors'] = Variable<String>(authors);
+    map['size_bytes'] = Variable<int>(sizeBytes);
+    map['detected_at'] = Variable<DateTime>(detectedAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['sync_status'] = Variable<String>(syncStatus);
+    return map;
+  }
+
+  DemosCompanion toCompanion(bool nullToAbsent) {
+    return DemosCompanion(
+      id: Value(id),
+      title: Value(title),
+      dropboxPath: Value(dropboxPath),
+      dropboxRev: dropboxRev == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dropboxRev),
+      fileName: Value(fileName),
+      kind: Value(kind),
+      fileType: Value(fileType),
+      songId: songId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(songId),
+      authors: Value(authors),
+      sizeBytes: Value(sizeBytes),
+      detectedAt: Value(detectedAt),
+      updatedAt: Value(updatedAt),
+      syncStatus: Value(syncStatus),
+    );
+  }
+
+  factory Demo.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Demo(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      dropboxPath: serializer.fromJson<String>(json['dropboxPath']),
+      dropboxRev: serializer.fromJson<String?>(json['dropboxRev']),
+      fileName: serializer.fromJson<String>(json['fileName']),
+      kind: serializer.fromJson<String>(json['kind']),
+      fileType: serializer.fromJson<String>(json['fileType']),
+      songId: serializer.fromJson<String?>(json['songId']),
+      authors: serializer.fromJson<String>(json['authors']),
+      sizeBytes: serializer.fromJson<int>(json['sizeBytes']),
+      detectedAt: serializer.fromJson<DateTime>(json['detectedAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'dropboxPath': serializer.toJson<String>(dropboxPath),
+      'dropboxRev': serializer.toJson<String?>(dropboxRev),
+      'fileName': serializer.toJson<String>(fileName),
+      'kind': serializer.toJson<String>(kind),
+      'fileType': serializer.toJson<String>(fileType),
+      'songId': serializer.toJson<String?>(songId),
+      'authors': serializer.toJson<String>(authors),
+      'sizeBytes': serializer.toJson<int>(sizeBytes),
+      'detectedAt': serializer.toJson<DateTime>(detectedAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+    };
+  }
+
+  Demo copyWith({
+    String? id,
+    String? title,
+    String? dropboxPath,
+    Value<String?> dropboxRev = const Value.absent(),
+    String? fileName,
+    String? kind,
+    String? fileType,
+    Value<String?> songId = const Value.absent(),
+    String? authors,
+    int? sizeBytes,
+    DateTime? detectedAt,
+    DateTime? updatedAt,
+    String? syncStatus,
+  }) => Demo(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    dropboxPath: dropboxPath ?? this.dropboxPath,
+    dropboxRev: dropboxRev.present ? dropboxRev.value : this.dropboxRev,
+    fileName: fileName ?? this.fileName,
+    kind: kind ?? this.kind,
+    fileType: fileType ?? this.fileType,
+    songId: songId.present ? songId.value : this.songId,
+    authors: authors ?? this.authors,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    detectedAt: detectedAt ?? this.detectedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
+  );
+  Demo copyWithCompanion(DemosCompanion data) {
+    return Demo(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      dropboxPath: data.dropboxPath.present
+          ? data.dropboxPath.value
+          : this.dropboxPath,
+      dropboxRev: data.dropboxRev.present
+          ? data.dropboxRev.value
+          : this.dropboxRev,
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      fileType: data.fileType.present ? data.fileType.value : this.fileType,
+      songId: data.songId.present ? data.songId.value : this.songId,
+      authors: data.authors.present ? data.authors.value : this.authors,
+      sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
+      detectedAt: data.detectedAt.present
+          ? data.detectedAt.value
+          : this.detectedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Demo(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('dropboxPath: $dropboxPath, ')
+          ..write('dropboxRev: $dropboxRev, ')
+          ..write('fileName: $fileName, ')
+          ..write('kind: $kind, ')
+          ..write('fileType: $fileType, ')
+          ..write('songId: $songId, ')
+          ..write('authors: $authors, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('detectedAt: $detectedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncStatus: $syncStatus')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    dropboxPath,
+    dropboxRev,
+    fileName,
+    kind,
+    fileType,
+    songId,
+    authors,
+    sizeBytes,
+    detectedAt,
+    updatedAt,
+    syncStatus,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Demo &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.dropboxPath == this.dropboxPath &&
+          other.dropboxRev == this.dropboxRev &&
+          other.fileName == this.fileName &&
+          other.kind == this.kind &&
+          other.fileType == this.fileType &&
+          other.songId == this.songId &&
+          other.authors == this.authors &&
+          other.sizeBytes == this.sizeBytes &&
+          other.detectedAt == this.detectedAt &&
+          other.updatedAt == this.updatedAt &&
+          other.syncStatus == this.syncStatus);
+}
+
+class DemosCompanion extends UpdateCompanion<Demo> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<String> dropboxPath;
+  final Value<String?> dropboxRev;
+  final Value<String> fileName;
+  final Value<String> kind;
+  final Value<String> fileType;
+  final Value<String?> songId;
+  final Value<String> authors;
+  final Value<int> sizeBytes;
+  final Value<DateTime> detectedAt;
+  final Value<DateTime> updatedAt;
+  final Value<String> syncStatus;
+  final Value<int> rowid;
+  const DemosCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.dropboxPath = const Value.absent(),
+    this.dropboxRev = const Value.absent(),
+    this.fileName = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.fileType = const Value.absent(),
+    this.songId = const Value.absent(),
+    this.authors = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.detectedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DemosCompanion.insert({
+    required String id,
+    required String title,
+    required String dropboxPath,
+    this.dropboxRev = const Value.absent(),
+    required String fileName,
+    this.kind = const Value.absent(),
+    this.fileType = const Value.absent(),
+    this.songId = const Value.absent(),
+    this.authors = const Value.absent(),
+    this.sizeBytes = const Value.absent(),
+    this.detectedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       dropboxPath = Value(dropboxPath),
+       fileName = Value(fileName);
+  static Insertable<Demo> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<String>? dropboxPath,
+    Expression<String>? dropboxRev,
+    Expression<String>? fileName,
+    Expression<String>? kind,
+    Expression<String>? fileType,
+    Expression<String>? songId,
+    Expression<String>? authors,
+    Expression<int>? sizeBytes,
+    Expression<DateTime>? detectedAt,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? syncStatus,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (dropboxPath != null) 'dropbox_path': dropboxPath,
+      if (dropboxRev != null) 'dropbox_rev': dropboxRev,
+      if (fileName != null) 'file_name': fileName,
+      if (kind != null) 'kind': kind,
+      if (fileType != null) 'file_type': fileType,
+      if (songId != null) 'song_id': songId,
+      if (authors != null) 'authors': authors,
+      if (sizeBytes != null) 'size_bytes': sizeBytes,
+      if (detectedAt != null) 'detected_at': detectedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DemosCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<String>? dropboxPath,
+    Value<String?>? dropboxRev,
+    Value<String>? fileName,
+    Value<String>? kind,
+    Value<String>? fileType,
+    Value<String?>? songId,
+    Value<String>? authors,
+    Value<int>? sizeBytes,
+    Value<DateTime>? detectedAt,
+    Value<DateTime>? updatedAt,
+    Value<String>? syncStatus,
+    Value<int>? rowid,
+  }) {
+    return DemosCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      dropboxPath: dropboxPath ?? this.dropboxPath,
+      dropboxRev: dropboxRev ?? this.dropboxRev,
+      fileName: fileName ?? this.fileName,
+      kind: kind ?? this.kind,
+      fileType: fileType ?? this.fileType,
+      songId: songId ?? this.songId,
+      authors: authors ?? this.authors,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      detectedAt: detectedAt ?? this.detectedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (dropboxPath.present) {
+      map['dropbox_path'] = Variable<String>(dropboxPath.value);
+    }
+    if (dropboxRev.present) {
+      map['dropbox_rev'] = Variable<String>(dropboxRev.value);
+    }
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (fileType.present) {
+      map['file_type'] = Variable<String>(fileType.value);
+    }
+    if (songId.present) {
+      map['song_id'] = Variable<String>(songId.value);
+    }
+    if (authors.present) {
+      map['authors'] = Variable<String>(authors.value);
+    }
+    if (sizeBytes.present) {
+      map['size_bytes'] = Variable<int>(sizeBytes.value);
+    }
+    if (detectedAt.present) {
+      map['detected_at'] = Variable<DateTime>(detectedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DemosCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('dropboxPath: $dropboxPath, ')
+          ..write('dropboxRev: $dropboxRev, ')
+          ..write('fileName: $fileName, ')
+          ..write('kind: $kind, ')
+          ..write('fileType: $fileType, ')
+          ..write('songId: $songId, ')
+          ..write('authors: $authors, ')
+          ..write('sizeBytes: $sizeBytes, ')
+          ..write('detectedAt: $detectedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DemoFeedbackTable extends DemoFeedback
+    with TableInfo<$DemoFeedbackTable, DemoFeedbackData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DemoFeedbackTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _demoIdMeta = const VerificationMeta('demoId');
+  @override
+  late final GeneratedColumn<String> demoId = GeneratedColumn<String>(
+    'demo_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memberMeta = const VerificationMeta('member');
+  @override
+  late final GeneratedColumn<String> member = GeneratedColumn<String>(
+    'member',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('synced'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    demoId,
+    member,
+    body,
+    updatedAt,
+    syncStatus,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'demo_feedback';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DemoFeedbackData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('demo_id')) {
+      context.handle(
+        _demoIdMeta,
+        demoId.isAcceptableOrUnknown(data['demo_id']!, _demoIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_demoIdMeta);
+    }
+    if (data.containsKey('member')) {
+      context.handle(
+        _memberMeta,
+        member.isAcceptableOrUnknown(data['member']!, _memberMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memberMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DemoFeedbackData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DemoFeedbackData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      demoId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}demo_id'],
+      )!,
+      member: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}member'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_status'],
+      )!,
+    );
+  }
+
+  @override
+  $DemoFeedbackTable createAlias(String alias) {
+    return $DemoFeedbackTable(attachedDatabase, alias);
+  }
+}
+
+class DemoFeedbackData extends DataClass
+    implements Insertable<DemoFeedbackData> {
+  final String id;
+  final String demoId;
+  final String member;
+  final String body;
+  final DateTime updatedAt;
+  final String syncStatus;
+  const DemoFeedbackData({
+    required this.id,
+    required this.demoId,
+    required this.member,
+    required this.body,
+    required this.updatedAt,
+    required this.syncStatus,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['demo_id'] = Variable<String>(demoId);
+    map['member'] = Variable<String>(member);
+    map['body'] = Variable<String>(body);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['sync_status'] = Variable<String>(syncStatus);
+    return map;
+  }
+
+  DemoFeedbackCompanion toCompanion(bool nullToAbsent) {
+    return DemoFeedbackCompanion(
+      id: Value(id),
+      demoId: Value(demoId),
+      member: Value(member),
+      body: Value(body),
+      updatedAt: Value(updatedAt),
+      syncStatus: Value(syncStatus),
+    );
+  }
+
+  factory DemoFeedbackData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DemoFeedbackData(
+      id: serializer.fromJson<String>(json['id']),
+      demoId: serializer.fromJson<String>(json['demoId']),
+      member: serializer.fromJson<String>(json['member']),
+      body: serializer.fromJson<String>(json['body']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'demoId': serializer.toJson<String>(demoId),
+      'member': serializer.toJson<String>(member),
+      'body': serializer.toJson<String>(body),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+    };
+  }
+
+  DemoFeedbackData copyWith({
+    String? id,
+    String? demoId,
+    String? member,
+    String? body,
+    DateTime? updatedAt,
+    String? syncStatus,
+  }) => DemoFeedbackData(
+    id: id ?? this.id,
+    demoId: demoId ?? this.demoId,
+    member: member ?? this.member,
+    body: body ?? this.body,
+    updatedAt: updatedAt ?? this.updatedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
+  );
+  DemoFeedbackData copyWithCompanion(DemoFeedbackCompanion data) {
+    return DemoFeedbackData(
+      id: data.id.present ? data.id.value : this.id,
+      demoId: data.demoId.present ? data.demoId.value : this.demoId,
+      member: data.member.present ? data.member.value : this.member,
+      body: data.body.present ? data.body.value : this.body,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DemoFeedbackData(')
+          ..write('id: $id, ')
+          ..write('demoId: $demoId, ')
+          ..write('member: $member, ')
+          ..write('body: $body, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncStatus: $syncStatus')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, demoId, member, body, updatedAt, syncStatus);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DemoFeedbackData &&
+          other.id == this.id &&
+          other.demoId == this.demoId &&
+          other.member == this.member &&
+          other.body == this.body &&
+          other.updatedAt == this.updatedAt &&
+          other.syncStatus == this.syncStatus);
+}
+
+class DemoFeedbackCompanion extends UpdateCompanion<DemoFeedbackData> {
+  final Value<String> id;
+  final Value<String> demoId;
+  final Value<String> member;
+  final Value<String> body;
+  final Value<DateTime> updatedAt;
+  final Value<String> syncStatus;
+  final Value<int> rowid;
+  const DemoFeedbackCompanion({
+    this.id = const Value.absent(),
+    this.demoId = const Value.absent(),
+    this.member = const Value.absent(),
+    this.body = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DemoFeedbackCompanion.insert({
+    required String id,
+    required String demoId,
+    required String member,
+    required String body,
+    this.updatedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       demoId = Value(demoId),
+       member = Value(member),
+       body = Value(body);
+  static Insertable<DemoFeedbackData> custom({
+    Expression<String>? id,
+    Expression<String>? demoId,
+    Expression<String>? member,
+    Expression<String>? body,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? syncStatus,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (demoId != null) 'demo_id': demoId,
+      if (member != null) 'member': member,
+      if (body != null) 'body': body,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DemoFeedbackCompanion copyWith({
+    Value<String>? id,
+    Value<String>? demoId,
+    Value<String>? member,
+    Value<String>? body,
+    Value<DateTime>? updatedAt,
+    Value<String>? syncStatus,
+    Value<int>? rowid,
+  }) {
+    return DemoFeedbackCompanion(
+      id: id ?? this.id,
+      demoId: demoId ?? this.demoId,
+      member: member ?? this.member,
+      body: body ?? this.body,
+      updatedAt: updatedAt ?? this.updatedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (demoId.present) {
+      map['demo_id'] = Variable<String>(demoId.value);
+    }
+    if (member.present) {
+      map['member'] = Variable<String>(member.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DemoFeedbackCompanion(')
+          ..write('id: $id, ')
+          ..write('demoId: $demoId, ')
+          ..write('member: $member, ')
+          ..write('body: $body, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DemoRankingsTable extends DemoRankings
+    with TableInfo<$DemoRankingsTable, DemoRanking> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DemoRankingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _memberMeta = const VerificationMeta('member');
+  @override
+  late final GeneratedColumn<String> member = GeneratedColumn<String>(
+    'member',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _orderedIdsMeta = const VerificationMeta(
+    'orderedIds',
+  );
+  @override
+  late final GeneratedColumn<String> orderedIds = GeneratedColumn<String>(
+    'ordered_ids',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('synced'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    member,
+    orderedIds,
+    updatedAt,
+    syncStatus,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'demo_rankings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DemoRanking> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('member')) {
+      context.handle(
+        _memberMeta,
+        member.isAcceptableOrUnknown(data['member']!, _memberMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_memberMeta);
+    }
+    if (data.containsKey('ordered_ids')) {
+      context.handle(
+        _orderedIdsMeta,
+        orderedIds.isAcceptableOrUnknown(data['ordered_ids']!, _orderedIdsMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DemoRanking map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DemoRanking(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      member: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}member'],
+      )!,
+      orderedIds: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ordered_ids'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_status'],
+      )!,
+    );
+  }
+
+  @override
+  $DemoRankingsTable createAlias(String alias) {
+    return $DemoRankingsTable(attachedDatabase, alias);
+  }
+}
+
+class DemoRanking extends DataClass implements Insertable<DemoRanking> {
+  final String id;
+  final String member;
+  final String orderedIds;
+  final DateTime updatedAt;
+  final String syncStatus;
+  const DemoRanking({
+    required this.id,
+    required this.member,
+    required this.orderedIds,
+    required this.updatedAt,
+    required this.syncStatus,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['member'] = Variable<String>(member);
+    map['ordered_ids'] = Variable<String>(orderedIds);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['sync_status'] = Variable<String>(syncStatus);
+    return map;
+  }
+
+  DemoRankingsCompanion toCompanion(bool nullToAbsent) {
+    return DemoRankingsCompanion(
+      id: Value(id),
+      member: Value(member),
+      orderedIds: Value(orderedIds),
+      updatedAt: Value(updatedAt),
+      syncStatus: Value(syncStatus),
+    );
+  }
+
+  factory DemoRanking.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DemoRanking(
+      id: serializer.fromJson<String>(json['id']),
+      member: serializer.fromJson<String>(json['member']),
+      orderedIds: serializer.fromJson<String>(json['orderedIds']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'member': serializer.toJson<String>(member),
+      'orderedIds': serializer.toJson<String>(orderedIds),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+    };
+  }
+
+  DemoRanking copyWith({
+    String? id,
+    String? member,
+    String? orderedIds,
+    DateTime? updatedAt,
+    String? syncStatus,
+  }) => DemoRanking(
+    id: id ?? this.id,
+    member: member ?? this.member,
+    orderedIds: orderedIds ?? this.orderedIds,
+    updatedAt: updatedAt ?? this.updatedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
+  );
+  DemoRanking copyWithCompanion(DemoRankingsCompanion data) {
+    return DemoRanking(
+      id: data.id.present ? data.id.value : this.id,
+      member: data.member.present ? data.member.value : this.member,
+      orderedIds: data.orderedIds.present
+          ? data.orderedIds.value
+          : this.orderedIds,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DemoRanking(')
+          ..write('id: $id, ')
+          ..write('member: $member, ')
+          ..write('orderedIds: $orderedIds, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncStatus: $syncStatus')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, member, orderedIds, updatedAt, syncStatus);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DemoRanking &&
+          other.id == this.id &&
+          other.member == this.member &&
+          other.orderedIds == this.orderedIds &&
+          other.updatedAt == this.updatedAt &&
+          other.syncStatus == this.syncStatus);
+}
+
+class DemoRankingsCompanion extends UpdateCompanion<DemoRanking> {
+  final Value<String> id;
+  final Value<String> member;
+  final Value<String> orderedIds;
+  final Value<DateTime> updatedAt;
+  final Value<String> syncStatus;
+  final Value<int> rowid;
+  const DemoRankingsCompanion({
+    this.id = const Value.absent(),
+    this.member = const Value.absent(),
+    this.orderedIds = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DemoRankingsCompanion.insert({
+    required String id,
+    required String member,
+    this.orderedIds = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       member = Value(member);
+  static Insertable<DemoRanking> custom({
+    Expression<String>? id,
+    Expression<String>? member,
+    Expression<String>? orderedIds,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? syncStatus,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (member != null) 'member': member,
+      if (orderedIds != null) 'ordered_ids': orderedIds,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DemoRankingsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? member,
+    Value<String>? orderedIds,
+    Value<DateTime>? updatedAt,
+    Value<String>? syncStatus,
+    Value<int>? rowid,
+  }) {
+    return DemoRankingsCompanion(
+      id: id ?? this.id,
+      member: member ?? this.member,
+      orderedIds: orderedIds ?? this.orderedIds,
+      updatedAt: updatedAt ?? this.updatedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (member.present) {
+      map['member'] = Variable<String>(member.value);
+    }
+    if (orderedIds.present) {
+      map['ordered_ids'] = Variable<String>(orderedIds.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DemoRankingsCompanion(')
+          ..write('id: $id, ')
+          ..write('member: $member, ')
+          ..write('orderedIds: $orderedIds, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6388,6 +7894,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BandMembersTable bandMembers = $BandMembersTable(this);
   late final $SyncQueueTable syncQueue = $SyncQueueTable(this);
   late final $GigPhotosTable gigPhotos = $GigPhotosTable(this);
+  late final $DemosTable demos = $DemosTable(this);
+  late final $DemoFeedbackTable demoFeedback = $DemoFeedbackTable(this);
+  late final $DemoRankingsTable demoRankings = $DemoRankingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -6402,6 +7911,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     bandMembers,
     syncQueue,
     gigPhotos,
+    demos,
+    demoFeedback,
+    demoRankings,
   ];
 }
 
@@ -9492,6 +11004,811 @@ typedef $$GigPhotosTableProcessedTableManager =
       GigPhoto,
       PrefetchHooks Function()
     >;
+typedef $$DemosTableCreateCompanionBuilder =
+    DemosCompanion Function({
+      required String id,
+      required String title,
+      required String dropboxPath,
+      Value<String?> dropboxRev,
+      required String fileName,
+      Value<String> kind,
+      Value<String> fileType,
+      Value<String?> songId,
+      Value<String> authors,
+      Value<int> sizeBytes,
+      Value<DateTime> detectedAt,
+      Value<DateTime> updatedAt,
+      Value<String> syncStatus,
+      Value<int> rowid,
+    });
+typedef $$DemosTableUpdateCompanionBuilder =
+    DemosCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<String> dropboxPath,
+      Value<String?> dropboxRev,
+      Value<String> fileName,
+      Value<String> kind,
+      Value<String> fileType,
+      Value<String?> songId,
+      Value<String> authors,
+      Value<int> sizeBytes,
+      Value<DateTime> detectedAt,
+      Value<DateTime> updatedAt,
+      Value<String> syncStatus,
+      Value<int> rowid,
+    });
+
+class $$DemosTableFilterComposer extends Composer<_$AppDatabase, $DemosTable> {
+  $$DemosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dropboxPath => $composableBuilder(
+    column: $table.dropboxPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dropboxRev => $composableBuilder(
+    column: $table.dropboxRev,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileType => $composableBuilder(
+    column: $table.fileType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get songId => $composableBuilder(
+    column: $table.songId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get authors => $composableBuilder(
+    column: $table.authors,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get detectedAt => $composableBuilder(
+    column: $table.detectedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DemosTableOrderingComposer
+    extends Composer<_$AppDatabase, $DemosTable> {
+  $$DemosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dropboxPath => $composableBuilder(
+    column: $table.dropboxPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dropboxRev => $composableBuilder(
+    column: $table.dropboxRev,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileType => $composableBuilder(
+    column: $table.fileType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get songId => $composableBuilder(
+    column: $table.songId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get authors => $composableBuilder(
+    column: $table.authors,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sizeBytes => $composableBuilder(
+    column: $table.sizeBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get detectedAt => $composableBuilder(
+    column: $table.detectedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DemosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DemosTable> {
+  $$DemosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get dropboxPath => $composableBuilder(
+    column: $table.dropboxPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get dropboxRev => $composableBuilder(
+    column: $table.dropboxRev,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get fileType =>
+      $composableBuilder(column: $table.fileType, builder: (column) => column);
+
+  GeneratedColumn<String> get songId =>
+      $composableBuilder(column: $table.songId, builder: (column) => column);
+
+  GeneratedColumn<String> get authors =>
+      $composableBuilder(column: $table.authors, builder: (column) => column);
+
+  GeneratedColumn<int> get sizeBytes =>
+      $composableBuilder(column: $table.sizeBytes, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get detectedAt => $composableBuilder(
+    column: $table.detectedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+}
+
+class $$DemosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DemosTable,
+          Demo,
+          $$DemosTableFilterComposer,
+          $$DemosTableOrderingComposer,
+          $$DemosTableAnnotationComposer,
+          $$DemosTableCreateCompanionBuilder,
+          $$DemosTableUpdateCompanionBuilder,
+          (Demo, BaseReferences<_$AppDatabase, $DemosTable, Demo>),
+          Demo,
+          PrefetchHooks Function()
+        > {
+  $$DemosTableTableManager(_$AppDatabase db, $DemosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DemosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DemosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DemosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> dropboxPath = const Value.absent(),
+                Value<String?> dropboxRev = const Value.absent(),
+                Value<String> fileName = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> fileType = const Value.absent(),
+                Value<String?> songId = const Value.absent(),
+                Value<String> authors = const Value.absent(),
+                Value<int> sizeBytes = const Value.absent(),
+                Value<DateTime> detectedAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DemosCompanion(
+                id: id,
+                title: title,
+                dropboxPath: dropboxPath,
+                dropboxRev: dropboxRev,
+                fileName: fileName,
+                kind: kind,
+                fileType: fileType,
+                songId: songId,
+                authors: authors,
+                sizeBytes: sizeBytes,
+                detectedAt: detectedAt,
+                updatedAt: updatedAt,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                required String dropboxPath,
+                Value<String?> dropboxRev = const Value.absent(),
+                required String fileName,
+                Value<String> kind = const Value.absent(),
+                Value<String> fileType = const Value.absent(),
+                Value<String?> songId = const Value.absent(),
+                Value<String> authors = const Value.absent(),
+                Value<int> sizeBytes = const Value.absent(),
+                Value<DateTime> detectedAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DemosCompanion.insert(
+                id: id,
+                title: title,
+                dropboxPath: dropboxPath,
+                dropboxRev: dropboxRev,
+                fileName: fileName,
+                kind: kind,
+                fileType: fileType,
+                songId: songId,
+                authors: authors,
+                sizeBytes: sizeBytes,
+                detectedAt: detectedAt,
+                updatedAt: updatedAt,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DemosTable, Demo>(table),
+                  BaseReferences<_$AppDatabase, $DemosTable, Demo>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DemosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DemosTable,
+      Demo,
+      $$DemosTableFilterComposer,
+      $$DemosTableOrderingComposer,
+      $$DemosTableAnnotationComposer,
+      $$DemosTableCreateCompanionBuilder,
+      $$DemosTableUpdateCompanionBuilder,
+      (Demo, BaseReferences<_$AppDatabase, $DemosTable, Demo>),
+      Demo,
+      PrefetchHooks Function()
+    >;
+typedef $$DemoFeedbackTableCreateCompanionBuilder =
+    DemoFeedbackCompanion Function({
+      required String id,
+      required String demoId,
+      required String member,
+      required String body,
+      Value<DateTime> updatedAt,
+      Value<String> syncStatus,
+      Value<int> rowid,
+    });
+typedef $$DemoFeedbackTableUpdateCompanionBuilder =
+    DemoFeedbackCompanion Function({
+      Value<String> id,
+      Value<String> demoId,
+      Value<String> member,
+      Value<String> body,
+      Value<DateTime> updatedAt,
+      Value<String> syncStatus,
+      Value<int> rowid,
+    });
+
+class $$DemoFeedbackTableFilterComposer
+    extends Composer<_$AppDatabase, $DemoFeedbackTable> {
+  $$DemoFeedbackTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get demoId => $composableBuilder(
+    column: $table.demoId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get member => $composableBuilder(
+    column: $table.member,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DemoFeedbackTableOrderingComposer
+    extends Composer<_$AppDatabase, $DemoFeedbackTable> {
+  $$DemoFeedbackTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get demoId => $composableBuilder(
+    column: $table.demoId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get member => $composableBuilder(
+    column: $table.member,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DemoFeedbackTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DemoFeedbackTable> {
+  $$DemoFeedbackTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get demoId =>
+      $composableBuilder(column: $table.demoId, builder: (column) => column);
+
+  GeneratedColumn<String> get member =>
+      $composableBuilder(column: $table.member, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+}
+
+class $$DemoFeedbackTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DemoFeedbackTable,
+          DemoFeedbackData,
+          $$DemoFeedbackTableFilterComposer,
+          $$DemoFeedbackTableOrderingComposer,
+          $$DemoFeedbackTableAnnotationComposer,
+          $$DemoFeedbackTableCreateCompanionBuilder,
+          $$DemoFeedbackTableUpdateCompanionBuilder,
+          (
+            DemoFeedbackData,
+            BaseReferences<_$AppDatabase, $DemoFeedbackTable, DemoFeedbackData>,
+          ),
+          DemoFeedbackData,
+          PrefetchHooks Function()
+        > {
+  $$DemoFeedbackTableTableManager(_$AppDatabase db, $DemoFeedbackTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DemoFeedbackTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DemoFeedbackTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DemoFeedbackTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> demoId = const Value.absent(),
+                Value<String> member = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DemoFeedbackCompanion(
+                id: id,
+                demoId: demoId,
+                member: member,
+                body: body,
+                updatedAt: updatedAt,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String demoId,
+                required String member,
+                required String body,
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DemoFeedbackCompanion.insert(
+                id: id,
+                demoId: demoId,
+                member: member,
+                body: body,
+                updatedAt: updatedAt,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DemoFeedbackTable, DemoFeedbackData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DemoFeedbackTable,
+                    DemoFeedbackData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DemoFeedbackTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DemoFeedbackTable,
+      DemoFeedbackData,
+      $$DemoFeedbackTableFilterComposer,
+      $$DemoFeedbackTableOrderingComposer,
+      $$DemoFeedbackTableAnnotationComposer,
+      $$DemoFeedbackTableCreateCompanionBuilder,
+      $$DemoFeedbackTableUpdateCompanionBuilder,
+      (
+        DemoFeedbackData,
+        BaseReferences<_$AppDatabase, $DemoFeedbackTable, DemoFeedbackData>,
+      ),
+      DemoFeedbackData,
+      PrefetchHooks Function()
+    >;
+typedef $$DemoRankingsTableCreateCompanionBuilder =
+    DemoRankingsCompanion Function({
+      required String id,
+      required String member,
+      Value<String> orderedIds,
+      Value<DateTime> updatedAt,
+      Value<String> syncStatus,
+      Value<int> rowid,
+    });
+typedef $$DemoRankingsTableUpdateCompanionBuilder =
+    DemoRankingsCompanion Function({
+      Value<String> id,
+      Value<String> member,
+      Value<String> orderedIds,
+      Value<DateTime> updatedAt,
+      Value<String> syncStatus,
+      Value<int> rowid,
+    });
+
+class $$DemoRankingsTableFilterComposer
+    extends Composer<_$AppDatabase, $DemoRankingsTable> {
+  $$DemoRankingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get member => $composableBuilder(
+    column: $table.member,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get orderedIds => $composableBuilder(
+    column: $table.orderedIds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DemoRankingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DemoRankingsTable> {
+  $$DemoRankingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get member => $composableBuilder(
+    column: $table.member,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get orderedIds => $composableBuilder(
+    column: $table.orderedIds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DemoRankingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DemoRankingsTable> {
+  $$DemoRankingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get member =>
+      $composableBuilder(column: $table.member, builder: (column) => column);
+
+  GeneratedColumn<String> get orderedIds => $composableBuilder(
+    column: $table.orderedIds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+}
+
+class $$DemoRankingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DemoRankingsTable,
+          DemoRanking,
+          $$DemoRankingsTableFilterComposer,
+          $$DemoRankingsTableOrderingComposer,
+          $$DemoRankingsTableAnnotationComposer,
+          $$DemoRankingsTableCreateCompanionBuilder,
+          $$DemoRankingsTableUpdateCompanionBuilder,
+          (
+            DemoRanking,
+            BaseReferences<_$AppDatabase, $DemoRankingsTable, DemoRanking>,
+          ),
+          DemoRanking,
+          PrefetchHooks Function()
+        > {
+  $$DemoRankingsTableTableManager(_$AppDatabase db, $DemoRankingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DemoRankingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DemoRankingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DemoRankingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> member = const Value.absent(),
+                Value<String> orderedIds = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DemoRankingsCompanion(
+                id: id,
+                member: member,
+                orderedIds: orderedIds,
+                updatedAt: updatedAt,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String member,
+                Value<String> orderedIds = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DemoRankingsCompanion.insert(
+                id: id,
+                member: member,
+                orderedIds: orderedIds,
+                updatedAt: updatedAt,
+                syncStatus: syncStatus,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DemoRankingsTable, DemoRanking>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DemoRankingsTable,
+                    DemoRanking
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DemoRankingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DemoRankingsTable,
+      DemoRanking,
+      $$DemoRankingsTableFilterComposer,
+      $$DemoRankingsTableOrderingComposer,
+      $$DemoRankingsTableAnnotationComposer,
+      $$DemoRankingsTableCreateCompanionBuilder,
+      $$DemoRankingsTableUpdateCompanionBuilder,
+      (
+        DemoRanking,
+        BaseReferences<_$AppDatabase, $DemoRankingsTable, DemoRanking>,
+      ),
+      DemoRanking,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -9513,4 +11830,10 @@ class $AppDatabaseManager {
       $$SyncQueueTableTableManager(_db, _db.syncQueue);
   $$GigPhotosTableTableManager get gigPhotos =>
       $$GigPhotosTableTableManager(_db, _db.gigPhotos);
+  $$DemosTableTableManager get demos =>
+      $$DemosTableTableManager(_db, _db.demos);
+  $$DemoFeedbackTableTableManager get demoFeedback =>
+      $$DemoFeedbackTableTableManager(_db, _db.demoFeedback);
+  $$DemoRankingsTableTableManager get demoRankings =>
+      $$DemoRankingsTableTableManager(_db, _db.demoRankings);
 }

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/auth_members/data/member_repository.dart';
 import '../../features/calendar/services/google_calendar_service.dart';
+import '../../features/demos/data/demo_repository.dart';
+import '../../features/demos/services/dropbox_service.dart';
 import '../../features/emails/services/email_draft_ai_service.dart';
 import '../../features/emails/services/gmail_service.dart';
 import '../../features/finances/data/finance_repository.dart';
@@ -85,6 +87,21 @@ final photoRepositoryProvider = Provider<PhotoRepository?>((ref) {
 final invoicePdfServiceProvider = Provider<InvoicePdfService>((ref) {
   final storage = ref.watch(secureStorageProvider);
   return InvoicePdfService(storage);
+});
+
+// --- Demos (Dropbox detection, feedback, priority) ---
+
+final dropboxServiceProvider = Provider<DropboxService>((ref) {
+  final storage = ref.watch(secureStorageProvider);
+  return DropboxService(storage);
+});
+
+final demoRepositoryProvider = Provider<DemoRepository?>((ref) {
+  final dbAsync = ref.watch(databaseProvider);
+  final sync = ref.watch(syncServiceProvider);
+  return dbAsync.whenOrNull(
+    data: (db) => DemoRepository(db, onDataChanged: () => sync?.triggerImmediateSync()),
+  );
 });
 
 final setlistOcrServiceProvider = Provider<SetlistOcrService?>((ref) {
@@ -207,6 +224,24 @@ final photosForGigStreamProvider = StreamProvider.family<List<GigPhoto>, String>
   final repo = ref.watch(photoRepositoryProvider);
   if (repo == null) return const Stream.empty();
   return repo.watchPhotosForGig(gigId);
+});
+
+final demosStreamProvider = StreamProvider<List<Demo>>((ref) {
+  final repo = ref.watch(demoRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchDemos();
+});
+
+final demoFeedbackStreamProvider = StreamProvider<List<DemoFeedbackData>>((ref) {
+  final repo = ref.watch(demoRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchAllFeedback();
+});
+
+final demoRankingsStreamProvider = StreamProvider<List<DemoRanking>>((ref) {
+  final repo = ref.watch(demoRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchAllRankings();
 });
 
 // Active Band Member Selection Notifier
