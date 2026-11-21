@@ -29,6 +29,9 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          # Pinned to the project's FVM version (.fvmrc) so CI matches local
+          # toolchain and Gradle wrapper requirements.
+          flutter-version: '3.44.9'
           channel: 'stable'
           cache: true
 
