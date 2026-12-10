@@ -69,7 +69,7 @@ Robust, lightweight, offline-first mobile application built for Western Australi
 - [server/docker-compose.yml](file:///c:/Users/tobyf/Documents/Programming/Band%20Management%202.0/server/docker-compose.yml) - 1-command deployment for Oracle VM on port 3001.
 
 ### CI/CD & Automation
-- [.github/workflows/build-apk.yml](file:///c:/Users/tobyf/Documents/Programming/Band%20Management%202.0/.github/workflows/build-apk.yml) - GitHub Actions workflow building and uploading release Android APK on every push to `main`.
+- [.github/workflows/build-apk.yml](file:///c:/Users/tobyf/Documents/Programming/Band%20Management%202.0/.github/workflows/build-apk.yml) - GitHub Actions workflow building release Android APK and unsigned iOS IPA and publishing a GitHub Release on every push to `main`.
 
 ### Documentation & Verification
 - [docs/SETUP_GUIDE.md](file:///c:/Users/tobyf/Documents/Programming/Band%20Management%202.0/docs/SETUP_GUIDE.md) - Detailed deployment guide, LLM architecture, Google Cloud Console setup, Immich endpoints, and Oracle VM instructions.

@@ -30,8 +30,21 @@
 	<string>Moondyne needs camera access to photograph and transcribe handwritten setlists.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Moondyne needs photo library access to import setlist photos.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Moondyne needs permission to save band photos and invoices to your library.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Moondyne needs calendar access to sync gig dates and call times.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>https</string>
+		<string>http</string>
+		<string>mailto</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

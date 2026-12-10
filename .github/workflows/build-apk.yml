@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build & Release (Android & iOS)
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 jobs:
-  build-apk:
+  build-android:
     name: Build Android APK
     runs-on: ubuntu-latest
 
@@ -57,20 +57,82 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish Latest Android Release
-        if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        continue-on-error: true
+  build-ios:
+    name: Build iOS IPA (Unsigned for Sideloading)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
-          tag_name: latest
-          name: "Moondyne BandHQ - Latest Build (#${{ github.run_number }})"
+          flutter-version: '3.44.9'
+          channel: 'stable'
+          cache: true
+
+      - name: Verify Flutter & Xcode
+        run: |
+          flutter --version
+          xcodebuild -version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS Runner (No Codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package Unsigned IPA
+        run: |
+          mkdir -p build/ios/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -r -y moondyne-band-ios-unsigned.ipa Payload
+          ls -lh moondyne-band-ios-unsigned.ipa
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: moondyne-band-ios-unsigned-ipa
+          path: build/ios/ipa/moondyne-band-ios-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-android, build-ios]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Verify Release Assets
+        run: ls -lh release-artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: "Moondyne BandHQ v1.0.${{ github.run_number }}"
           body: |
-            ### Automated Android Build
+            ### Automated Android & iOS Internal Band Release
             - **Commit**: `${{ github.sha }}`
             - **Triggered by**: `${{ github.actor }}`
-            
-            Download `app-release.apk` directly to your Android device to install Moondyne BandHQ.
-          files: build/app/outputs/flutter-apk/app-release.apk
-          prerelease: true
+
+            #### Android
+            Download `app-release.apk` directly to your Android device and install.
+
+            #### iOS (Internal Band Sideload — No App Store / Free Apple ID)
+            Download `moondyne-band-ios-unsigned.ipa` and install using a free Apple ID via **SideStore**, **AltStore**, or **Sideloadly** (no $99 Apple Developer account required).
+          files: |
+            release-artifacts/app-release.apk
+            release-artifacts/moondyne-band-ios-unsigned.ipa
+          prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

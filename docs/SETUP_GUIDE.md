@@ -175,3 +175,15 @@ To authorize live Gmail and Calendar access:
 - Run Flutter analyzer: `fvm flutter analyze`
 - Run local unit/widget tests: `fvm flutter test`
 - Run on connected device/emulator: `fvm flutter run`
+
+---
+
+## 7. Internal iOS Installation (No App Store / Free Apple ID)
+
+Each release on GitHub publishes `moondyne-band-ios-unsigned.ipa` alongside `app-release.apk`. Band members can install the `.ipa` on an iPhone/iPad using a **free Apple ID** (no \$99/year Apple Developer account required):
+
+- **SideStore** (recommended — refreshes on-device over Wi-Fi without needing a PC after setup)
+- **AltStore** (via AltServer on Windows/macOS)
+- **Sideloadly** (direct install from Windows/macOS using a free Apple ID)
+
+> Note: Apps signed with a free Apple ID expire after 7 days and are refreshed automatically by SideStore/AltStore (or re-installed via Sideloadly) without losing app data.
